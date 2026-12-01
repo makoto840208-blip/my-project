@@ -3,6 +3,7 @@ package tw.twgasmasker.gearplanner;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -64,8 +65,10 @@ public class MainActivity extends Activity {
         }
     };
 
-    /* 導航中：背景定位服務、鎖定畫面直接顯示、橫直鎖定 */
+    /* 導航中：背景定位服務、鎖定畫面直接顯示；畫面方向（整個 App）：land＝固定橫、port＝固定直、last＝跟上次一樣 */
     private boolean navOn = false, wantTrack = false;
+    private String oriMode = "last";
+    private SharedPreferences prefs;
     private int fixedOri = -1, pendOri = -1;
     private long pendSince = 0;
     static final long ROT_MS = 1000;
@@ -148,6 +151,9 @@ public class MainActivity extends Activity {
         oriL = new OrientationEventListener(this) {
             @Override public void onOrientationChanged(int deg) { oriSensor(deg); }
         };
+        prefs = getSharedPreferences("gp", MODE_PRIVATE);
+        oriMode = prefs.getString("oriMode", "last");
+        oriApply();
     }
 
     @Override
@@ -186,18 +192,16 @@ public class MainActivity extends Activity {
             NavTrackService.buffering = false;
             final String fx = NavTrackService.drainJson();
             if (fx.length() > 2) web.evaluateJavascript("window.__bgFixes&&window.__bgFixes(" + fx + ")", null);
-            if (fixedOri >= 0) setRequestedOrientation(fixedOri);
-            pendOri = -1;
-            if (oriL.canDetectOrientation()) oriL.enable();
         }
+        oriApply();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         web.onPause();
+        oriL.disable(); /* 橫直維持關螢幕前的樣子，亮螢幕不會跳回直的 */
         if (navOn) {
-            oriL.disable(); /* 橫直維持關螢幕前的樣子，亮螢幕不會跳回直的 */
             synchronized (NavTrackService.BUF) { NavTrackService.BUF.clear(); }
             NavTrackService.buffering = true;
         }
@@ -268,16 +272,9 @@ public class MainActivity extends Activity {
         if (on == navOn) return;
         navOn = on;
         if (on) {
-            fixedOri = curOri();
-            setRequestedOrientation(fixedOri);
-            pendOri = -1;
-            if (oriL.canDetectOrientation()) oriL.enable();
             showLocked(true);
             startTrack();
         } else {
-            oriL.disable();
-            fixedOri = -1;
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             showLocked(false);
             wantTrack = false;
             NavTrackService.buffering = false;
@@ -313,9 +310,20 @@ public class MainActivity extends Activity {
         return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
     }
 
-    /** 導航中自己判斷橫直：手機確實轉到另一個方向、拿穩 1 秒才轉，平放或晃動不轉 */
+    /** 套用畫面方向設定（開 App、回到前景、改設定時） */
+    private void oriApply() {
+        pendOri = -1;
+        if ("land".equals(oriMode)) { oriL.disable(); setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); return; }
+        if ("port".equals(oriMode)) { oriL.disable(); setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); return; }
+        int saved = prefs.getInt("lastOri", -1); /* 兩個圖示（規劃／導航）共用同一個記錄 */
+        if (saved >= 0) fixedOri = saved; else if (fixedOri < 0) fixedOri = curOri();
+        setRequestedOrientation(fixedOri);
+        if (oriL.canDetectOrientation()) oriL.enable();
+    }
+
+    /** 「跟上次一樣」：自己判斷橫直，手機確實轉到另一個方向、拿穩 1 秒才轉，平放或晃動不轉；轉了就記起來 */
     private void oriSensor(int deg) {
-        if (!navOn || deg == OrientationEventListener.ORIENTATION_UNKNOWN) { pendOri = -1; return; }
+        if (!"last".equals(oriMode) || deg == OrientationEventListener.ORIENTATION_UNKNOWN) { pendOri = -1; return; }
         int t;
         if (deg <= 30 || deg >= 330) t = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
         else if (deg >= 60 && deg <= 120) t = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
@@ -324,7 +332,7 @@ public class MainActivity extends Activity {
         if (t == fixedOri) { pendOri = -1; return; }
         long now = System.currentTimeMillis();
         if (t != pendOri) { pendOri = t; pendSince = now; return; }
-        if (now - pendSince >= ROT_MS) { fixedOri = t; pendOri = -1; setRequestedOrientation(t); }
+        if (now - pendSince >= ROT_MS) { fixedOri = t; pendOri = -1; setRequestedOrientation(t); prefs.edit().putInt("lastOri", t).apply(); }
     }
 
     private void keepOn(boolean on) {
@@ -354,8 +362,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setOri(final String m) {
+            if (!"land".equals(m) && !"port".equals(m) && !"last".equals(m)) return;
+            h.post(new Runnable() { @Override public void run() {
+                if (m.equals(oriMode)) return;
+                oriMode = m;
+                prefs.edit().putString("oriMode", m).apply();
+                if ("last".equals(m)) { fixedOri = curOri(); prefs.edit().putInt("lastOri", fixedOri).apply(); }
+                oriApply();
+            } });
+        }
+
+        @JavascriptInterface
         public String version() {
-            return "android-112";
+            return "android-113";
         }
     }
 }

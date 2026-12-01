@@ -883,6 +883,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
             <label>－ 長按<select data-volk="dl"></select></label>
           </div>
           <p class="hint" style="margin-top:6px">＋－ 一起按住 3 秒固定是 SOS。不在黑屏時音量鍵照常調音量。語音要開著才會念。</p>
+          <label style="display:block;margin-top:10px">畫面方向（整個 App）<select id="optOri"><option value="last">跟上次一樣（轉手機拿穩 1 秒換方向）</option><option value="land">固定橫的</option><option value="port">固定直的</option></select></label>
         </div>
       </div>
       <div class="card">
@@ -955,7 +956,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
 <script>
 (function(){
 'use strict';
-const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v111';
+const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v112';
 const PAGE='nav'; /* build 產 nav.html 時換成 'nav'：同一份程式、同一份資料，導航是獨立頁面 */
 /* 線上版：規劃頁的導航／畫路線／編輯按鈕改成跳到 nav.html；本機 file:// 與 ?gptest（舊測試）維持同頁，?gptest&split 才走分家流程 */
 const NAVSEP=PAGE==='plan'&&location.protocol!=='file:'&&(!/[?&]gptest/.test(location.search)||/[?&]split/.test(location.search));
@@ -2771,6 +2772,8 @@ window.__vol=(key,kind)=>{try{if(kind==='sos'){sosOpen();return;}const f=VOLK[(k
 function volUI(){document.querySelectorAll('select[data-volk]').forEach(el=>{if(!el.options.length)el.innerHTML=VOLF.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('');el.value=VOLK[el.dataset.volk];});}
 document.addEventListener('change',e=>{const el=e.target.closest&&e.target.closest('select[data-volk]');if(!el)return;VOLK[el.dataset.volk]=el.value;try{localStorage.setItem('gearPlanner.volKeys',JSON.stringify(VOLK));}catch(err){}});
 try{volUI();}catch(e){}
+/* 畫面方向（APK，v112）：存這支手機；App 自己也記，開 App 時網頁還沒載入就先套用 */
+(()=>{let v='last';try{v=localStorage.getItem('gearPlanner.ori')||'last';}catch(e){}const el=document.getElementById('optOri');if(el){el.value=v;el.addEventListener('change',()=>{try{localStorage.setItem('gearPlanner.ori',el.value);}catch(e){}andCall('setOri',el.value);});}andCall('setOri',v);})();
 function bkSpeak(kind){if(!BK.voice)return '';const txt=bkText(kind);NB.lastSay=txt;
   try{const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance){try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}return txt;}
     ss.cancel();const u=new SpeechSynthesisUtterance(txt),vs=ss.getVoices()||[];u.lang='zh-TW';u.rate=0.95;const v=vs.find(x=>/zh[-_]TW/i.test(x.lang))||vs.find(x=>/^zh/i.test(x.lang));if(v)u.voice=v;ss.speak(u);}catch(e){}

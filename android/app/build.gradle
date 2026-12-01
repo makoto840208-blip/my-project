@@ -10,13 +10,13 @@ android {
         applicationId 'tw.twgasmasker.gearplanner'
         minSdk 24
         targetSdk 34
-        versionCode 107
-        versionName '107'
+        versionCode 110
+        versionName '110'
     }
 
     signingConfigs {
         release {
-            /* 金鑰由 GitHub Actions 產生並快取（android/release.jks），不放進 repo */
+            /* 金鑰由 GitHub Actions 從 Secret APK_KEYSTORE_B64 還原成 android/release.jks，不放進 repo */
             storeFile file('../release.jks')
             storePassword 'gearplanner'
             keyAlias 'gp'

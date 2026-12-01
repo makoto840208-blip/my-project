@@ -40,7 +40,7 @@
 - 目的：音量鍵觸發語音（網頁收不到音量鍵）。**不是 TWA／PWA**：是自己的 WebView App（`tw.twgasmasker.gearplanner`），載入線上版 `https://square-mode-1f4a.makoto840208.workers.dev/`，所以網站更新 App 會跟著更新；兩個桌面圖示：「負重規劃」（`MainActivity`→index.html）、「導航」（`NavActivity`→nav.html，同一份資料）。
 - **資料不跟 Chrome 的 PWA 共用**（WebView 有自己的儲存空間）：第一次要用「同步碼」或「備份／還原」把規劃搬過來。GPX 匯出（blob 下載）WebView 目前**不支援**；要匯出請用 Chrome 版。定位、相機（掃 QR）、選檔（匯入 GPX）、tel: 撥號（SOS）都有處理。
 - 音量鍵：只有網頁呼叫 `AndroidBridge.volCapture(true)`（黑屏中）才攔截，其他時候照常調音量；＋短按→`window.__vol('up','short')`（念休息點／今日終點）、＋長按 650 ms→`('up','long')`（方位與位置）、＋－同按 3 秒→`('both','sos')`（`sosOpen`）、－鍵先空著（只攔下不調音量）。`keepOn(true/false)`：導航中螢幕常亮＋沉浸式。
-- 編譯：**雲端沙箱連不到 Google／Maven／Gradle（403 政策拒絕），所以不能在這裡編 APK**。改用 `.github/workflows/android-apk.yml`（GitHub Actions，JDK 17＋Gradle 8.7＋AGP 8.5.2，GitHub 的 ubuntu 機器內建 Android SDK）：Actions 頁面手動執行 `android-apk`（或推 `android/**` 自動跑），成功後 APK 在 Releases 的 `apk-latest`（公開，手機直接下載安裝）。簽章金鑰由 workflow 產生並用 `actions/cache` 快取（key `apk-keystore-v1`，**久沒編譯被快取清掉就會換金鑰，要先解除安裝再裝**；解除安裝前先用同步碼備份）。Java／workflow 在沙箱只做過語法檢查，**還沒實際編過**，第一次編失敗請看 Actions 的紀錄修。
+- 編譯：**雲端沙箱連不到 Google／Maven／Gradle（403 政策拒絕），所以不能在這裡編 APK**。改用 `.github/workflows/android-apk.yml`（GitHub Actions，JDK 17＋Gradle 8.7＋AGP 8.5.2，GitHub 的 ubuntu 機器內建 Android SDK）：Actions 頁面手動執行 `android-apk`（或推 `android/**` 自動跑），成功後 APK 在 Releases 的 `apk-latest`（公開，手機直接下載安裝）。2026-12-01 起簽章金鑰（EC P-256，PKCS12，密碼 gearplanner，alias gp，SHA-256 開頭 B0:53:B8:35）永久存在 repo Secret `APK_KEYSTORE_B64`（使用者自己在 GitHub 網頁貼上；這個環境的 gh 不能讀寫 Secret、也不能用 Actions API／手動觸發，只能靠 push `android/**` 或 workflow 檔觸發，觸發分支是 main）；沒設 Secret 編譯會直接失敗。11/02 第一次編成功過（舊的臨時金鑰已被快取清掉，裝過舊版要先移除）。
 - 網頁端：`andCall()`、`window.__vol`（app.html，`bkSpeak` 附近）；測試只驗網頁這端（假的 `AndroidBridge`）。
 
 ## v108（2026-11-05，使用者 11/09 上奇萊南華）

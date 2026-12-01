@@ -5,7 +5,7 @@ name: android-apk
 on:
   workflow_dispatch:
   push:
-    branches: [nav-split]
+    branches: [main]
     paths:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
@@ -28,19 +28,15 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      # 簽章金鑰：第一次產生並快取，之後的 APK 才能直接「更新」安裝（不用先解除安裝）
-      - name: 取簽章金鑰（快取）
-        id: ks
-        uses: actions/cache@v4
-        with:
-          path: android/release.jks
-          key: apk-keystore-v1
-
-      - name: 產生簽章金鑰
-        if: steps.ks.outputs.cache-hit != 'true'
-        run: >
-          keytool -genkeypair -keystore android/release.jks -storepass gearplanner -keypass gearplanner
-          -alias gp -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GearPlanner"
+      # 簽章金鑰（印章）：永久存在 repo 的 Secret「APK_KEYSTORE_B64」，每次編都用同一把，App 才能直接蓋過去更新。
+      # 沒設 Secret 就停下來（不再用會被清掉的暫存區臨時產生）。
+      - name: 取簽章金鑰
+        env:
+          KS: ${{ secrets.APK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::還沒設 Secret APK_KEYSTORE_B64（Settings → Secrets and variables → Actions）"; exit 1; fi
+          echo "$KS" | base64 -d > android/release.jks
+          keytool -list -keystore android/release.jks -storepass gearplanner | tail -1
 
       - name: 編譯 APK
         run: gradle -p android assembleRelease --no-daemon

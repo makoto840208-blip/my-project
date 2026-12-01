@@ -2477,7 +2477,7 @@ function onPos(pos){const c=pos.coords,la=c.latitude,lo=c.longitude,now=pos.time
     if(!ok&&F.rej<3){F.rej++;GPS.weak={ac:Math.round(c.accuracy),t:now};try{navBoard();}catch(e){}return;}F.rej=0;GPS.weak=c.accuracy>50?{ac:Math.round(c.accuracy),t:now}:null;}
   GPS.last={la,lo,ac:c.accuracy,al:c.altitude,sp:c.speed,hd:c.heading,t:now};
   if(!GPS.trail)GPS.trail=[];GPS.trail.push({la,lo,al:c.altitude,t:now});const _tc=now-20*60000;while(GPS.trail.length>2&&GPS.trail[0].t<_tc)GPS.trail.shift();
-  if(MAP.m&&MAP.loaded){if(!GPS.me)GPS.me=new maplibregl.Marker({element:mkEl('mk-me')}).setLngLat([lo,la]).addTo(MAP.m);else GPS.me.setLngLat([lo,la]);
+  if(MAP.m&&MAP.loaded&&!GPS.quiet){if(!GPS.me)GPS.me=new maplibregl.Marker({element:mkEl('mk-me')}).setLngLat([lo,la]).addTo(MAP.m);else GPS.me.setLngLat([lo,la]);
     const rr=c.accuracy/1000,ring=[];for(let k=0;k<=48;k++){const t=k/48*2*Math.PI;ring.push([lo+rr/(111.32*Math.cos(la*Math.PI/180))*Math.cos(t),la+rr/110.57*Math.sin(t)]);}
     mapSrc('acc',{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}}]});
     if(GPS.first){mapView(la,lo,15);GPS.first=false;}}
@@ -2487,8 +2487,9 @@ function onPos(pos){const c=pos.coords,la=c.latitude,lo=c.longitude,now=pos.time
     else{const d=hav({lat:p[0],lon:p[1]},{lat:la,lon:lo})*1000,dt=(now-p[3])/1000;
       if(d>=Math.max(5,c.accuracy*0.5)){const v=d/Math.max(1,dt)*3.6;if(v>=15&&dt<30){R.sp=(R.sp||0)+1;if(R.sp>3){R.sp=0;R.pts.push([la,lo,c.altitude,now]);}}else{R.sp=0;if(v>=0.8)R.moving+=dt;else R.stopped+=dt;R.dist+=d/1000;
           if(c.altitude!=null){if(R.ref==null)R.ref=c.altitude;else if(c.altitude-R.ref>=8){R.up+=c.altitude-R.ref;R.ref=c.altitude;}else if(R.ref-c.altitude>=8){R.down+=R.ref-c.altitude;R.ref=c.altitude;}}
-          R.pts.push([la,lo,c.altitude,now]);if(R.pts.length%5===0)saveRec();mapSrc('rec',lineFC(R.pts.map(p=>[p[1],p[0]])));}}
+          R.pts.push([la,lo,c.altitude,now]);if(GPS.quiet)return;if(R.pts.length%5===0)saveRec();mapSrc('rec',lineFC(R.pts.map(p=>[p[1],p[0]])));}}
       else if(dt>0){R.stopped+=dt;p[3]=now;}}}
+  if(GPS.quiet)return;
   // 路線進度
   const P=MAP.P;let prog=`你在 ${la.toFixed(5)}, ${lo.toFixed(5)}（±${Math.round(c.accuracy)}m）`;
   if(P){const [i,d]=nearestIdx(P,la,lo),idx=MAP.idx||[0,P.length-1];let k=0;while(k<idx.length-2&&i>=idx[k+1])k++;
@@ -2743,6 +2744,10 @@ function bkText(kind){const s=NB.say;if(!s||!MAP.P||MAP.P.length<2)return '還�
   return t.join('，')+'。';}
 /* Android 外殼（APK）：黑屏時音量鍵——＋短按＝單點（念休息點／今日終點）、＋長按＝念方位與位置、＋－同按 3 秒＝SOS；－先空著。外殼只在黑屏時攔截音量鍵 */
 function andCall(f,a){try{const B=window.AndroidBridge;if(B&&B[f])B[f](a);}catch(e){}}
+/* APK：關螢幕期間 App 背景記的定位點，亮螢幕時一次補進來（a＝[[緯,經,高|null,誤差,速度|null,方向|null,時間ms],…]）；前面的點只算紀錄／配速，最後一點才更新畫面 */
+window.__bgFixes=function(a){if(!Array.isArray(a)||!a.length)return 0;const mk=f=>({coords:{latitude:f[0],longitude:f[1],altitude:f[2],accuracy:f[3],speed:f[4],heading:f[5]},timestamp:f[6]});
+  const t0=GPS.last?GPS.last.t:0,L=a.filter(f=>f&&f[6]>t0);if(!L.length)return 0;GPS.quiet=true;try{for(let i=0;i<L.length-1;i++){try{onPos(mk(L[i]));}catch(e){}}}finally{GPS.quiet=false;}
+  try{onPos(mk(L[L.length-1]));}catch(e){}const R=GPS.rec;if(R&&R.pts&&R.pts.length){saveRec();try{mapSrc('rec',lineFC(R.pts.map(p=>[p[1],p[0]])));}catch(e){}}return L.length;};
 window.__vol=(key,kind)=>{try{if(key==='up'&&kind==='short')bkSpeak('status');else if(key==='up'&&kind==='long')bkSpeak('where');else if(kind==='sos')sosOpen();}catch(e){}};
 function bkSpeak(kind){if(!BK.voice)return '';const txt=bkText(kind);NB.lastSay=txt;
   try{const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance){try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}return txt;}

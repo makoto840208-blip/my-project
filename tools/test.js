@@ -1183,6 +1183,22 @@ T('轉向平滑：跟隨時位置與方向都平滑追上，到位就停', async
   await p.evaluate(() => { window.__gp.fn('folToggle')(false); }); ok(await p.evaluate(() => !window.__gp.fn('CAM').raf), '關掉跟隨後追蹤迴圈還在跑');
 });
 
+// ======== v110：APK 關螢幕背景定位，亮螢幕補進來 ========
+T('APK 背景定位：關螢幕期間的點亮螢幕時補進軌跡紀錄，最後一點更新位置', async p => {
+  await loadGpx(p); await openNav(p);
+  const r = await p.evaluate(() => { const G = window.__gp; try { navigator.geolocation.clearWatch(G.GPS.watch); } catch (e) {} G.GPS.watch = null;
+    const P = G.MAP.P, t0 = Date.now() - 600000, q0 = P[5]; G.GPS.last = { la: q0[0], lo: q0[1], al: q0[2], ac: 8, t: t0 }; G.GPS.flt = { rej: 0 };
+    G.GPS.rec = { on: true, pts: [[q0[0], q0[1], q0[2], t0]], dist: 0, moving: 0, stopped: 0, up: 0, down: 0 };
+    const a = []; let t = t0; for (let i = 6; i < 26; i++) { const q = P[i], pr = P[i - 1]; const d = Math.hypot((q[0] - pr[0]) * 110574, (q[1] - pr[1]) * 111320 * Math.cos(q[0] * Math.PI / 180)); t += Math.max(2000, d / 1.2 * 1000); a.push([q[0], q[1], q[2], 6, null, null, t]); }
+    a.unshift([q0[0], q0[1], q0[2], 6, null, null, t0 - 5000]);
+    const n = window.__bgFixes(a), L = G.GPS.last, last = a[a.length - 1];
+    return { n, ok: Math.abs(L.la - last[0]) < 1e-9 && Math.abs(L.lo - last[1]) < 1e-9 && L.t === last[6], pts: G.GPS.rec.pts.length, quiet: !!G.GPS.quiet, empty: window.__bgFixes([]) }; });
+  ok(r.n === 20, '舊的點（比最後位置早）應該略過，新的 20 點都要收：' + JSON.stringify(r));
+  ok(r.ok, '最後位置沒更新成背景最後一點：' + JSON.stringify(r));
+  ok(r.pts > 5, '背景的點沒進軌跡紀錄：' + JSON.stringify(r));
+  ok(!r.quiet && r.empty === 0, '補完後沒回到正常模式：' + JSON.stringify(r));
+});
+
 // ======== v107：Android 外殼（APK）音量鍵橋接（網頁這端） ========
 T('APK 橋接：黑屏才攔截音量鍵；＋短按念休息點／今日終點、＋長按念方位、＋－同按 3 秒開 SOS', async p => {
   await loadGpx(p);

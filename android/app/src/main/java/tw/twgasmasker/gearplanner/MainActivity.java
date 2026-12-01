@@ -3,14 +3,18 @@ package tw.twgasmasker.gearplanner;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.OrientationEventListener;
+import android.view.Surface;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
@@ -54,6 +58,13 @@ public class MainActivity extends Activity {
             if (upDown && dnDown) { sosFired = true; js("both", "sos"); }
         }
     };
+
+    /* 導航中：背景定位服務、鎖定畫面直接顯示、橫直鎖定 */
+    private boolean navOn = false, wantTrack = false;
+    private int fixedOri = -1, pendOri = -1;
+    private long pendSince = 0;
+    static final long ROT_MS = 1000;
+    private OrientationEventListener oriL;
 
     /** 一開始載入哪一頁（導航圖示會覆寫成 nav.html） */
     protected String startPath() {
@@ -129,6 +140,9 @@ public class MainActivity extends Activity {
         Intent in = getIntent();
         if (in != null && in.getData() != null && HOST.equals(in.getData().getHost())) url = in.getData().toString();
         if (b == null) web.loadUrl(url); else web.restoreState(b);
+        oriL = new OrientationEventListener(this) {
+            @Override public void onOrientationChanged(int deg) { oriSensor(deg); }
+        };
     }
 
     @Override
@@ -147,8 +161,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] grants) {
+        if (req != REQ_PERM) return; /* 通知權限：給不給都照常 */
         boolean ok = grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED;
         if (geoCb != null) { geoCb.invoke(geoOrigin, ok, false); geoCb = null; }
+        if (wantTrack && navOn) startTrack();
         if (camReq != null) { if (ok) camReq.grant(camReq.getResources()); else camReq.deny(); camReq = null; }
     }
 
@@ -161,17 +177,31 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (navOn) {
+            NavTrackService.buffering = false;
+            final String fx = NavTrackService.drainJson();
+            if (fx.length() > 2) web.evaluateJavascript("window.__bgFixes&&window.__bgFixes(" + fx + ")", null);
+            if (fixedOri >= 0) setRequestedOrientation(fixedOri);
+            pendOri = -1;
+            if (oriL.canDetectOrientation()) oriL.enable();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         web.onPause();
+        if (navOn) {
+            oriL.disable(); /* 橫直維持關螢幕前的樣子，亮螢幕不會跳回直的 */
+            synchronized (NavTrackService.BUF) { NavTrackService.BUF.clear(); }
+            NavTrackService.buffering = true;
+        }
     }
 
     @Override
     protected void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        if (navOn) navMode(false);
         web.destroy();
         super.onDestroy();
     }
@@ -220,7 +250,72 @@ public class MainActivity extends Activity {
         });
     }
 
+    /* ---- 導航模式：背景定位、鎖定畫面顯示、橫直鎖定 ---- */
+    private void navMode(boolean on) {
+        if (on == navOn) return;
+        navOn = on;
+        if (on) {
+            fixedOri = curOri();
+            setRequestedOrientation(fixedOri);
+            pendOri = -1;
+            if (oriL.canDetectOrientation()) oriL.enable();
+            showLocked(true);
+            startTrack();
+        } else {
+            oriL.disable();
+            fixedOri = -1;
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            showLocked(false);
+            wantTrack = false;
+            NavTrackService.buffering = false;
+            try { stopService(new Intent(this, NavTrackService.class)); } catch (Exception e) { /* 沒在跑 */ }
+        }
+    }
+
+    private void startTrack() {
+        wantTrack = true;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return; /* 網頁要定位權限時會再叫一次 */
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_PERM + 1);
+        }
+        try {
+            Intent i = new Intent(this, NavTrackService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            wantTrack = false;
+        } catch (Exception e) { /* 系統不准就算了，照舊只在亮螢幕時定位 */ }
+    }
+
+    /** 按電源鍵亮螢幕直接回到導航，不用先解鎖（要用其他 App 才需要解鎖） */
+    private void showLocked(boolean on) {
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on);
+        else if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+    }
+
+    private int curOri() {
+        int r = getWindowManager().getDefaultDisplay().getRotation();
+        if (r == Surface.ROTATION_90) return ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        if (r == Surface.ROTATION_270) return ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+        if (r == Surface.ROTATION_180) return ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;
+        return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+    }
+
+    /** 導航中自己判斷橫直：手機確實轉到另一個方向、拿穩 1 秒才轉，平放或晃動不轉 */
+    private void oriSensor(int deg) {
+        if (!navOn || deg == OrientationEventListener.ORIENTATION_UNKNOWN) { pendOri = -1; return; }
+        int t;
+        if (deg <= 30 || deg >= 330) t = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        else if (deg >= 60 && deg <= 120) t = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+        else if (deg >= 240 && deg <= 300) t = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        else { pendOri = -1; return; }
+        if (t == fixedOri) { pendOri = -1; return; }
+        long now = System.currentTimeMillis();
+        if (t != pendOri) { pendOri = t; pendSince = now; return; }
+        if (now - pendSince >= ROT_MS) { fixedOri = t; pendOri = -1; setRequestedOrientation(t); }
+    }
+
     private void keepOn(boolean on) {
+        navMode(on);
         if (on) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -247,7 +342,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "android-107";
+            return "android-110";
         }
     }
 }

@@ -10,8 +10,8 @@ android {
         applicationId 'tw.twgasmasker.gearplanner'
         minSdk 24
         targetSdk 34
-        versionCode 110
-        versionName '110'
+        versionCode 111
+        versionName '111'
     }
 
     signingConfigs {

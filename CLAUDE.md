@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v109 在 main＝線上（2026-11-05 使用者確認合併 nav-split 並用 git 自動部署；Cloudflare 連 GitHub 的建置還在、可用）**。`nav-split` 跟 main 相同，之後直接在 main 改即可。repo 的 `public/` 現在是 v109。v69～v75 是在別的環境改的，v75 從使用者上傳的 zip 還原進 repo。
+- 目前版本：**v110 在 main＝線上（2026-12-01 用 git 部署，使用者在手機上沒電腦）**；之前：v109 在 main＝線上（2026-11-05 使用者確認合併 nav-split 並用 git 自動部署；Cloudflare 連 GitHub 的建置還在、可用）**。`nav-split` 跟 main 相同，之後直接在 main 改即可。repo 的 `public/` 現在是 v109。v69～v75 是在別的環境改的，v75 從使用者上傳的 zip 還原進 repo。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -42,6 +42,11 @@
 - 音量鍵：只有網頁呼叫 `AndroidBridge.volCapture(true)`（黑屏中）才攔截，其他時候照常調音量；＋短按→`window.__vol('up','short')`（念休息點／今日終點）、＋長按 650 ms→`('up','long')`（方位與位置）、＋－同按 3 秒→`('both','sos')`（`sosOpen`）、－鍵先空著（只攔下不調音量）。`keepOn(true/false)`：導航中螢幕常亮＋沉浸式。
 - 編譯：**雲端沙箱連不到 Google／Maven／Gradle（403 政策拒絕），所以不能在這裡編 APK**。改用 `.github/workflows/android-apk.yml`（GitHub Actions，JDK 17＋Gradle 8.7＋AGP 8.5.2，GitHub 的 ubuntu 機器內建 Android SDK）：Actions 頁面手動執行 `android-apk`（或推 `android/**` 自動跑），成功後 APK 在 Releases 的 `apk-latest`（公開，手機直接下載安裝）。2026-12-01 起簽章金鑰（EC P-256，PKCS12，密碼 gearplanner，alias gp，SHA-256 開頭 B0:53:B8:35）永久存在 repo Secret `APK_KEYSTORE_B64`（使用者自己在 GitHub 網頁貼上；這個環境的 gh 不能讀寫 Secret、也不能用 Actions API／手動觸發，只能靠 push `android/**` 或 workflow 檔觸發，觸發分支是 main）；沒設 Secret 編譯會直接失敗。11/02 第一次編成功過（舊的臨時金鑰已被快取清掉，裝過舊版要先移除）。
 - 網頁端：`andCall()`、`window.__vol`（app.html，`bkSpeak` 附近）；測試只驗網頁這端（假的 `AndroidBridge`）。
+- **v110／APK 111（2026-12-01，使用者要的）**：`keepOn(true)`（開導航）時 `navMode(true)`：
+  - **關螢幕繼續定位**：`NavTrackService` 前景服務（type location，通知欄「導航中」），`LocationManager` GPS 每 2 秒；Activity `onPause` 時 `buffering=true` 收點進 `BUF`，`onResume` 用 `drainJson()` 交給網頁 `window.__bgFixes([[緯,經,高|null,誤差,速度|null,方向|null,時間ms],…])`：比 `GPS.last.t` 舊的略過，前面的點 `GPS.quiet=true` 跑 `onPos`（只做過濾、trail、軌跡紀錄，不畫地圖不更新畫面），最後一點正常 `onPos`。關導航 `stopService`。需要定位權限才啟動（網頁要權限後 `onRequestPermissionsResult` 再試）；API 33+ 會要通知權限。
+  - **鎖定畫面直接顯示**：導航中 `setShowWhenLocked(true)`（舊版用 `FLAG_SHOW_WHEN_LOCKED`），按電源鍵亮螢幕就是導航，不用解鎖。
+  - **橫直鎖定**（使用者：亮螢幕橫的會跳回直的）：導航中 `setRequestedOrientation` 固定在目前方向；`onPause` 關感應、方向不動；自己用 `OrientationEventListener` 判斷，手機確實轉到另一方向並拿穩 1 秒（`ROT_MS`）才轉，平放／晃動不轉，不看系統的自動旋轉開關。關導航改回 `UNSPECIFIED`。
+  - Java 沒在沙箱編過（沒有 Android SDK），靠 GitHub Actions 編；實機還沒驗。
 
 ## v108（2026-11-05，使用者 11/09 上奇萊南華）
 - **氣象署登山天氣**（使用者選「B：免註冊、經 Cloudflare 轉抓，壞了退回 Open-Meteo」；他覺得 Open-Meteo 太不準）：`src/worker.js`（Cloudflare Worker，`wrangler.jsonc` 加 `main`＋`assets.binding:"ASSETS"`）只處理 `/__cwa/…`，白名單兩種路徑：`/Data/js/info/Info_Mountain.js`（山名清單 PID/Name，**沒有座標**）、`/V8/C/L/Mountain/MOD/Week/Dxxx_Week_PC.html`（週預報表片段，7 天白天／晚上；溫度格是 `tem-C`/`tem-F` 兩個 span，純文字會黏成「1661」，`cwaNum()` 用 °F 拆回來；降雨機率只有前 3 天，後面是「-」），快取 30 分鐘。其他路徑照舊給 assets。sw.js 不碰 `/__cwa/`。

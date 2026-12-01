@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v110 在 main＝線上（2026-12-01 用 git 部署，使用者在手機上沒電腦）**；之前：v109 在 main＝線上（2026-11-05 使用者確認合併 nav-split 並用 git 自動部署；Cloudflare 連 GitHub 的建置還在、可用）**。`nav-split` 跟 main 相同，之後直接在 main 改即可。repo 的 `public/` 現在是 v109。v69～v75 是在別的環境改的，v75 從使用者上傳的 zip 還原進 repo。
+- 目前版本：**v111 在 main＝線上（2026-12-01 用 git 部署，使用者在手機上沒電腦；APK 112）**；之前：v109 在 main＝線上（2026-11-05 使用者確認合併 nav-split 並用 git 自動部署；Cloudflare 連 GitHub 的建置還在、可用）**。`nav-split` 跟 main 相同，之後直接在 main 改即可。repo 的 `public/` 現在是 v109。v69～v75 是在別的環境改的，v75 從使用者上傳的 zip 還原進 repo。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -47,6 +47,7 @@
   - **鎖定畫面直接顯示**：導航中 `setShowWhenLocked(true)`（舊版用 `FLAG_SHOW_WHEN_LOCKED`），按電源鍵亮螢幕就是導航，不用解鎖。
   - **橫直鎖定**（使用者：亮螢幕橫的會跳回直的）：導航中 `setRequestedOrientation` 固定在目前方向；`onPause` 關感應、方向不動；自己用 `OrientationEventListener` 判斷，手機確實轉到另一方向並拿穩 1 秒（`ROT_MS`）才轉，平放／晃動不轉，不看系統的自動旋轉開關。關導航改回 `UNSPECIFIED`。
   - Java 沒在沙箱編過（沒有 Android SDK），靠 GitHub Actions 編；實機還沒驗。
+- **v111／APK 112 音量鍵可設定**（使用者要的）：外殼現在 ＋／－ 都送短按／長按（650 ms）給 `window.__vol(up|down, short|long)`，＋－同按 3 秒＝`('both','sos')`。網頁 `VOLK`（localStorage `gearPlanner.volKeys`，鍵 us/ul/ds/dl，預設 ＋短＝status、＋長＝where、－短／長＝none），功能清單 `VOLF`：status（休息點／今日終點）、where（方位位置）、camp（一定念今日終點）、sun（日落還剩多久）、bat（電量，`BAT`）、none。設定頁「音量鍵」卡片四個 `select[data-volk]`（`volUI()`）。SOS 不可改。
 
 ## v108（2026-11-05，使用者 11/09 上奇萊南華）
 - **氣象署登山天氣**（使用者選「B：免註冊、經 Cloudflare 轉抓，壞了退回 Open-Meteo」；他覺得 Open-Meteo 太不準）：`src/worker.js`（Cloudflare Worker，`wrangler.jsonc` 加 `main`＋`assets.binding:"ASSETS"`）只處理 `/__cwa/…`，白名單兩種路徑：`/Data/js/info/Info_Mountain.js`（山名清單 PID/Name，**沒有座標**）、`/V8/C/L/Mountain/MOD/Week/Dxxx_Week_PC.html`（週預報表片段，7 天白天／晚上；溫度格是 `tem-C`/`tem-F` 兩個 span，純文字會黏成「1661」，`cwaNum()` 用 °F 拆回來；降雨機率只有前 3 天，後面是「-」），快取 30 分鐘。其他路徑照舊給 assets。sw.js 不碰 `/__cwa/`。

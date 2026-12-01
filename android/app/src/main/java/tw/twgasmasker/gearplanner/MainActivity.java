@@ -29,7 +29,7 @@ import android.webkit.WebViewClient;
 
 /**
  * 負重規劃師 Android 外殼：全螢幕 WebView 載入線上版，並在黑屏時攔截音量鍵。
- * 音量＋短按＝念進度（休息點／今日終點）、音量＋長按＝念方位與位置、＋－同按 3 秒＝SOS；－鍵先空著（只攔下不調音量）。
+ * ＋／－ 各有短按、長按，送給網頁 window.__vol(up|down, short|long)，做什麼由網頁設定決定；＋－同按 3 秒＝SOS。
  * 只有網頁說「黑屏中」（AndroidBridge.volCapture(true)）才攔截，平常音量鍵照常調音量。
  */
 public class MainActivity extends Activity {
@@ -47,10 +47,15 @@ public class MainActivity extends Activity {
 
     /* 音量鍵狀態 */
     private volatile boolean volCap = false;
-    private boolean upDown = false, dnDown = false, upLong = false, combo = false, sosFired = false;
+    private boolean upDown = false, dnDown = false, upLong = false, dnLong = false, combo = false, sosFired = false;
     private final Runnable upLongR = new Runnable() {
         @Override public void run() {
             if (upDown && !combo) { upLong = true; js("up", "long"); }
+        }
+    };
+    private final Runnable dnLongR = new Runnable() {
+        @Override public void run() {
+            if (dnDown && !combo) { dnLong = true; js("down", "long"); }
         }
     };
     private final Runnable sosR = new Runnable() {
@@ -223,11 +228,15 @@ public class MainActivity extends Activity {
         if (upDown && dnDown) {
             combo = true; sosFired = false;
             h.removeCallbacks(upLongR);
+            h.removeCallbacks(dnLongR);
             h.removeCallbacks(sosR);
             h.postDelayed(sosR, SOS_MS);
         } else if (k == KeyEvent.KEYCODE_VOLUME_UP) {
             upLong = false;
             h.postDelayed(upLongR, LONG_MS);
+        } else {
+            dnLong = false;
+            h.postDelayed(dnLongR, LONG_MS);
         }
     }
 
@@ -239,7 +248,11 @@ public class MainActivity extends Activity {
             h.removeCallbacks(upLongR);
             if (!upLong) js("up", "short");
         }
-        if (!upDown && !dnDown) { combo = false; sosFired = false; upLong = false; }
+        if (!combo && !wasUp) {
+            h.removeCallbacks(dnLongR);
+            if (!dnLong) js("down", "short");
+        }
+        if (!upDown && !dnDown) { combo = false; sosFired = false; upLong = false; dnLong = false; }
     }
 
     private void js(final String key, final String kind) {
@@ -332,7 +345,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void volCapture(boolean on) {
             volCap = on;
-            if (!on) { upDown = dnDown = upLong = combo = sosFired = false; h.removeCallbacks(upLongR); h.removeCallbacks(sosR); }
+            if (!on) { upDown = dnDown = upLong = dnLong = combo = sosFired = false; h.removeCallbacks(upLongR); h.removeCallbacks(dnLongR); h.removeCallbacks(sosR); }
         }
 
         @JavascriptInterface
@@ -342,7 +355,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "android-110";
+            return "android-112";
         }
     }
 }

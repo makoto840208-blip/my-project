@@ -1212,6 +1212,12 @@ T('APK 橋接：黑屏才攔截音量鍵；＋短按念休息點／今日終點�
   await p.evaluate(() => { window.__gp.fn('navBoard')(); window.__vol('up', 'short'); }); let sp = await p.evaluate(() => window.__spoken.slice()); ok(sp.length === 1 && /^今日終點|^休息點/.test(sp[0]), '＋短按沒念休息點／今日終點：' + JSON.stringify(sp));
   await p.evaluate(() => window.__vol('up', 'long')); sp = await p.evaluate(() => window.__spoken.slice()); ok(sp.length === 2 && /路線約第/.test(sp[1]), '＋長按沒念方位：' + JSON.stringify(sp));
   await p.evaluate(() => window.__vol('down', 'short')); ok((await p.evaluate(() => window.__spoken.length)) === 2, '－鍵應該先空著');
+  /* v111：音量鍵功能可在設定改 */
+  await p.evaluate(() => { const set = (k, v) => { const el = document.querySelector(`select[data-volk=${k}]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }; set('ds', 'bat'); set('dl', 'sun'); set('ul', 'camp'); });
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('gearPlanner.volKeys')).ds === 'bat'), '設定的音量鍵沒存起來');
+  await p.evaluate(() => { window.__vol('down', 'short'); window.__vol('down', 'long'); window.__vol('up', 'long'); }); sp = await p.evaluate(() => window.__spoken.slice(2));
+  ok(sp.length === 3 && /電量/.test(sp[0]) && /日落/.test(sp[1]) && /^今日終點/.test(sp[2]), '改了設定沒照新的功能念：' + JSON.stringify(sp));
+  await p.evaluate(() => { localStorage.removeItem('gearPlanner.volKeys'); });
   await p.evaluate(() => window.__vol('both', 'sos')); ok(await p.evaluate(() => !!document.getElementById('sosFull')), '＋－同按沒開 SOS');
   await p.evaluate(() => { const s = document.getElementById('sosFull'); if (s) s.remove(); });
   const sz = await p.evaluate(() => { const r = document.getElementById('navBlack').getBoundingClientRect(); return [r.width, r.height]; });

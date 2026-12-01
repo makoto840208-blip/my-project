@@ -871,6 +871,18 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
         </div>
       </div>
       <div class="card">
+        <div class="ch">音量鍵（Android App，導航黑屏時）</div>
+        <div class="cb">
+          <div class="sg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+            <label>＋ 短按<select data-volk="us"></select></label>
+            <label>＋ 長按<select data-volk="ul"></select></label>
+            <label>－ 短按<select data-volk="ds"></select></label>
+            <label>－ 長按<select data-volk="dl"></select></label>
+          </div>
+          <p class="hint" style="margin-top:6px">＋－ 一起按住 3 秒固定是 SOS。不在黑屏時音量鍵照常調音量。語音要開著才會念。</p>
+        </div>
+      </div>
+      <div class="card">
         <div class="ch">手機／電腦同步<span class="sum" id="syncSum"></span></div>
         <div class="cb"><div id="syncUI"></div></div>
       </div>
@@ -2716,13 +2728,14 @@ async function bkHeadOn(){if(BK.on)return;try{if(typeof DeviceOrientationEvent!=
   BK.h=e=>{const h=devHeading(e);if(h==null)return;BK.hd=smoothH(BK.hd,h,0.3);bkArrow();folApply(false);};
   addEventListener('deviceorientationabsolute',BK.h,true);addEventListener('deviceorientation',BK.h,true);BK.on=true;}
 /* ---- 黑屏語音播報：單點念進度（下一點、距離、時間、天黑前到不到），長按念方位與推算位置；連點兩下仍是回到地圖 ---- */
-function bkText(kind){const s=NB.say;if(!s||!MAP.P||MAP.P.length<2)return '還沒有路線';
+function bkText(kind){if(kind==='bat')return BAT.lv==null?'讀不到電量。':`電量 ${Math.round(BAT.lv*100)} %${BAT.ch?'，充電中':''}。`;const s=NB.say;if(!s||!MAP.P||MAP.P.length<2)return '還沒有路線';
   const dist=k=>k<1?`${Math.round(k*1000)} 公尺`:`${Math.round(k*10)/10} 公里`;
   const hh=h=>{const m=Math.round(h*60),H=Math.floor(m/60),M=m%60;return H?`${H} 小時${M?M+' 分鐘':''}`:`${M} 分鐘`;};
   const D8=['北','東北','東','東南','南','西南','西','西北'],dn=b=>D8[Math.round((((b%360)+360)%360)/45)%8];
   const pos=s.g?{lat:s.g.la,lon:s.g.lo}:(S.route.loc&&isFinite(S.route.loc.lat)?S.route.loc:null);
   let left=null,set=null;if(pos){try{const sn=sunCalc(new Date(),pos.lat,pos.lon);if(sn){const n=new Date();left=sn.set-(n.getHours()*60+n.getMinutes());set=sn.set;}}catch(e){}}
   const t=[];
+  if(kind==='sun'){if(left==null)return '算不出日落時間，要先定位或設定路線位置。';if(left<=0)return `已經日落了，今天日落是 ${m2hm(set)}。`;return `日落 ${m2hm(set)}，還有 ${hh(left/60)}。`;}
   if(kind==='where'){
     if(!s.g)t.push('還沒有定位');
     else{if(s.far)t.push(`你離路線 ${dist(s.off/1000)}，不在路線附近`);else{t.push(`你在路線約第 ${Math.round(s.km0*10)/10} 公里處`);}
@@ -2734,8 +2747,8 @@ function bkText(kind){const s=NB.say;if(!s||!MAP.P||MAP.P.length<2)return '還�
     return t.join('，')+'。';}
   if(s.isOff)t.push(`你偏離路線 ${s.off<1000?Math.round(s.off)+' 公尺':dist(s.off/1000)}`);
   if(!s.g)t.push('還沒定位，先從起點算');else if(s.far)t.push(`你離路線 ${dist(s.off/1000)}，不在路線附近，先從起點算`);
-  const tg=s.rest?{n:'休息點',km:s.rest.km,h:s.rest.h,up:s.rest.up}:(s.restS&&!s.rest?null:(s.end?{n:'今日終點'+(s.end.n?' '+s.end.n:''),km:s.end.km,h:s.end.h,up:s.end.up}:null));
-  if(s.restS&&!s.rest)t.push(s.restS.replace(/[◆]/g,'').replace(/\s*km\b/g,' 公里').replace(/(\d)\s*m\b/g,'$1 公尺').replace(/（(\d+)°）/g,'，$1 度'));
+  const endT=s.end?{n:'今日終點'+(s.end.n?' '+s.end.n:''),km:s.end.km,h:s.end.h,up:s.end.up}:null,tg=kind==='camp'?endT:(s.rest?{n:'休息點',km:s.rest.km,h:s.rest.h,up:s.rest.up}:(s.restS&&!s.rest?null:endT));
+  if(kind!=='camp'&&s.restS&&!s.rest)t.push(s.restS.replace(/[◆]/g,'').replace(/\s*km\b/g,' 公里').replace(/(\d)\s*m\b/g,'$1 公尺').replace(/（(\d+)°）/g,'，$1 度'));
   else if(!tg)t.push('已到終點附近');
   else{t.push(`${tg.n}，還有 ${dist(tg.km)}`);if(tg.up>=10)t.push(`往上爬 ${Math.round(tg.up)} 公尺`);
     if(tg.h){t.push(`約 ${hh(tg.h)}`);if(s.live)t.push(`預計 ${clk(tg.h)} 到`);}
@@ -2748,7 +2761,13 @@ function andCall(f,a){try{const B=window.AndroidBridge;if(B&&B[f])B[f](a);}catch
 window.__bgFixes=function(a){if(!Array.isArray(a)||!a.length)return 0;const mk=f=>({coords:{latitude:f[0],longitude:f[1],altitude:f[2],accuracy:f[3],speed:f[4],heading:f[5]},timestamp:f[6]});
   const t0=GPS.last?GPS.last.t:0,L=a.filter(f=>f&&f[6]>t0);if(!L.length)return 0;GPS.quiet=true;try{for(let i=0;i<L.length-1;i++){try{onPos(mk(L[i]));}catch(e){}}}finally{GPS.quiet=false;}
   try{onPos(mk(L[L.length-1]));}catch(e){}const R=GPS.rec;if(R&&R.pts&&R.pts.length){saveRec();try{mapSrc('rec',lineFC(R.pts.map(p=>[p[1],p[0]])));}catch(e){}}return L.length;};
-window.__vol=(key,kind)=>{try{if(key==='up'&&kind==='short')bkSpeak('status');else if(key==='up'&&kind==='long')bkSpeak('where');else if(kind==='sos')sosOpen();}catch(e){}};
+/* 音量鍵功能可在設定改（v111）：us＝＋短按、ul＝＋長按、ds＝－短按、dl＝－長按；SOS 固定兩鍵同按 3 秒 */
+const VOLF=[['status','念休息點／今日終點'],['where','念方位與位置'],['camp','念今日終點（營地）'],['sun','念日落還剩多久'],['bat','念電量'],['none','不做事']];
+const VOLD={us:'status',ul:'where',ds:'none',dl:'none'},VOLK=Object.assign({},VOLD);try{const v=JSON.parse(localStorage.getItem('gearPlanner.volKeys')||'null');if(v)for(const k in VOLD)if(VOLF.some(f=>f[0]===v[k]))VOLK[k]=v[k];}catch(e){}
+window.__vol=(key,kind)=>{try{if(kind==='sos'){sosOpen();return;}const f=VOLK[(key==='up'?'u':'d')+(kind==='long'?'l':'s')];if(f&&f!=='none')bkSpeak(f);}catch(e){}};
+function volUI(){document.querySelectorAll('select[data-volk]').forEach(el=>{if(!el.options.length)el.innerHTML=VOLF.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('');el.value=VOLK[el.dataset.volk];});}
+document.addEventListener('change',e=>{const el=e.target.closest&&e.target.closest('select[data-volk]');if(!el)return;VOLK[el.dataset.volk]=el.value;try{localStorage.setItem('gearPlanner.volKeys',JSON.stringify(VOLK));}catch(err){}});
+try{volUI();}catch(e){}
 function bkSpeak(kind){if(!BK.voice)return '';const txt=bkText(kind);NB.lastSay=txt;
   try{const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance){try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}return txt;}
     ss.cancel();const u=new SpeechSynthesisUtterance(txt),vs=ss.getVoices()||[];u.lang='zh-TW';u.rate=0.95;const v=vs.find(x=>/zh[-_]TW/i.test(x.lang))||vs.find(x=>/^zh/i.test(x.lang));if(v)u.voice=v;ss.speak(u);}catch(e){}

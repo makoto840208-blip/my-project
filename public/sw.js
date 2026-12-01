@@ -1,4 +1,4 @@
-const C='planner-v112';
+const C='planner-v113';
 const KEEP=[C,'gp-tiles','gp-lib'];
 const SHELL=['./','./index.html','./nav.html','./manifest.json','./manifest-nav.json','./icon-192.png','./icon-512.png','./icon-nav-192.png','./icon-nav-512.png','./jsqr.js'];
 const TILE=/(wmts\.nlsc\.gov\.tw|tile\.opentopomap\.org|tile\.openstreetmap\.org|arcgisonline\.com|elevation-tiles-prod)/;

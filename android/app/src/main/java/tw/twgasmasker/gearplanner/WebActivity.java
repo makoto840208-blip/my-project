@@ -161,6 +161,7 @@ public abstract class WebActivity extends Activity {
         prefs = getSharedPreferences("gp", MODE_PRIVATE);
         oriMode = prefs.getString("oriMode", "last");
         oriApply();
+        Pins.update(this);
     }
 
     @Override
@@ -339,7 +340,7 @@ public abstract class WebActivity extends Activity {
         if (t == fixedOri) { pendOri = -1; return; }
         long now = System.currentTimeMillis();
         if (t != pendOri) { pendOri = t; pendSince = now; return; }
-        if (now - pendSince >= ROT_MS) { fixedOri = t; pendOri = -1; setRequestedOrientation(t); prefs.edit().putInt("lastOri", t).apply(); }
+        if (now - pendSince >= ROT_MS) { fixedOri = t; pendOri = -1; setRequestedOrientation(t); prefs.edit().putInt("lastOri", t).apply(); Pins.update(this); }
     }
 
     private void keepOn(boolean on) {
@@ -377,12 +378,24 @@ public abstract class WebActivity extends Activity {
                 prefs.edit().putString("oriMode", m).apply();
                 if ("last".equals(m)) { fixedOri = curOri(); prefs.edit().putInt("lastOri", fixedOri).apply(); }
                 oriApply();
+                Pins.update(WebActivity.this);
             } });
         }
 
         @JavascriptInterface
+        public boolean canPin() {
+            return Build.VERSION.SDK_INT >= 26;
+        }
+
+        @JavascriptInterface
+        public void pinShortcut(final String id) {
+            if (!"nav".equals(id) && !"plan".equals(id)) return;
+            h.post(new Runnable() { @Override public void run() { Pins.request(WebActivity.this, id); } });
+        }
+
+        @JavascriptInterface
         public String version() {
-            return "android-114";
+            return "android-115";
         }
     }
 }

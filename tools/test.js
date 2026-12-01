@@ -1222,6 +1222,8 @@ T('APK 橋接：黑屏才攔截音量鍵；＋短按念休息點／今日終點�
   await p.evaluate(() => { window.AndroidBridge.setOri = v => window.__calls.push(['ori', v]); const el = document.getElementById('optOri'); el.value = 'land'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'ori' && c[1] === 'land') && localStorage.getItem('gearPlanner.ori') === 'land'), '畫面方向設定沒傳給 App／沒存');
   await p.evaluate(() => { localStorage.removeItem('gearPlanner.ori'); });
+  /* APK 115：加到桌面按鈕（舊版 App 沒有 canPin 就不顯示） */
+  ok(await p.evaluate(() => document.getElementById('pinRow').hidden), '沒有 canPin 的 App 不該出現加到桌面');
   await p.evaluate(() => window.__vol('both', 'sos')); ok(await p.evaluate(() => !!document.getElementById('sosFull')), '＋－同按沒開 SOS');
   await p.evaluate(() => { const s = document.getElementById('sosFull'); if (s) s.remove(); });
   const sz = await p.evaluate(() => { const r = document.getElementById('navBlack').getBoundingClientRect(); return [r.width, r.height]; });

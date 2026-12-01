@@ -19,34 +19,66 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
 
-        <!-- 規劃（首頁） -->
+        <!-- 桌面圖示：看不見的入口，先看畫面方向設定，再開天生橫的（L）或天生直的（P）畫面，第一個畫面就是對的方向 -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".NavActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nav"
+            android:label="導航"
+            android:noHistory="true"
+            android:taskAffinity="tw.twgasmasker.gearplanner.nav"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- 導航（第二個桌面圖示，開 nav.html；跟規劃共用同一份資料） -->
+        <!-- 規劃頁 -->
         <activity
-            android:name=".NavActivity"
+            android:name=".PlanL"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_nav"
-            android:label="導航"
+            android:exported="false"
             android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PlanP"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 導航頁（跟規劃分開的工作，同一份資料） -->
+        <activity
+            android:name=".NavL"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
             android:taskAffinity="tw.twgasmasker.gearplanner.nav"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:label="導航"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".NavP"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:taskAffinity="tw.twgasmasker.gearplanner.nav"
+            android:label="導航"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- 導航中背景定位（通知欄常駐「導航中」） -->
         <service

@@ -1,9 +1,7 @@
 package tw.twgasmasker.gearplanner;
 
-/** 導航圖示：同一個 App、同一份資料，只是一開始就進導航頁。 */
-public class NavActivity extends MainActivity {
-    @Override
-    protected String startPath() {
-        return "nav.html";
-    }
+/** 「導航」桌面圖示（看不見的入口，依畫面方向設定開 NavL／NavP） */
+public class NavActivity extends LaunchActivity {
+    @Override protected Class<?> land() { return NavL.class; }
+    @Override protected Class<?> port() { return NavP.class; }
 }

@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v112 在 main＝線上（2026-12-01 用 git 部署，使用者在手機上沒電腦；APK 113）**；之前：v109 在 main＝線上（2026-11-05 使用者確認合併 nav-split 並用 git 自動部署；Cloudflare 連 GitHub 的建置還在、可用）**。`nav-split` 跟 main 相同，之後直接在 main 改即可。repo 的 `public/` 現在是 v109。v69～v75 是在別的環境改的，v75 從使用者上傳的 zip 還原進 repo。
+- 目前版本：**v114 在 main＝線上（2026-12-18 git 部署：營地山屋）**；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -66,6 +66,13 @@
   - `webglcontextlost`：關 3D、提示；6 秒內沒 `webglcontextrestored` 就存檔 `location.reload()`。
   - 省電模式 3D 最多傾斜 60°（原 70，預設 50°）；3D 山名上限：省電 12／不省電 25（原 40／不限）；3D 移動一開始就把山名 marker 整個移除（以前只是 CSS 藏，MapLibre 仍每格重算），停下 120 ms 後放回。
   - 3D 黑等高線：省電模式下本來就換成地形陰影（v82 設計）；使用者問為什麼 3D 不能用黑等高線，**還沒決定**要不要做「3D 粗版黑等高線」。山名改用地圖自己畫（symbol layer）也還沒做（使用者還沒選）。
+
+## v114（2026-12-18）營地／山屋（使用者排南一段：要知道哪裡能紮營自己排分天）
+- **資料**（`CP`，`cp*`，在山頭模組後面）：① GPX 航點名字符合 `CAMPRE`（src `gpx`，沙色實心帳篷）② OpenStreetMap `tourism=alpine_hut|wilderness_hut|camp_site`、`amenity=shelter`（濾掉公車亭等 shelter_type），`cpFetch`/`cpEnsure` 用 `PK_OVP`、路線外推 0.03°，存 `gearPlanner.camps`（src `osm`，灰綠空心；**台灣營地 OSM 不齊，只當參考**，使用者說「大概就好，我再去搜尋」）③ 自己長按地圖（電腦右鍵，MapLibre `contextmenu`）`cpAddPop`→`cpAdd`，存 `gearPlanner.campsMine`（全域，同區路線都看得到），並把路線附近的複製到 `S.route.campsU` 跟規劃走（src `mine`，赭色；可刪除＋復原）。`cpNear()` 只留離路線 ≤0.8 km、150 m 內去重，結果快取 `CP.nk`。
+- **顯示**：地圖 DOM marker `.mk-cp`（過夜的加黃圈 `.on`）、高度圖底部小帳篷 `.pcp`；圖層選單 `[data-cps]`／導航圖層橫條 `[data-lcp]` 開關（`gearPlanner.campShow`）。
+- **過夜**：點帳篷 → 彈出名稱、來源、路線第幾 km、離路線多遠，「在這裡過夜的話：第 N 天 X km ↑ ↓ 約 h／隔天到下個換天點…」（`cpDayInfo`，用 `nbCum`/`nbLegH`），按「在這裡過夜／取消」＝`cpNight` 加／拿掉 `T.cuts`（OSM／自己加的會補一個同名 `T.wps` 讓路段名字是營地名；`cpNear` 會跳過跟營地同名的這種航點免得重複）。高度圖「編輯分天」點到帳篷附近也會吸到營地。
+- **高度圖每天量**：D 標籤下小字「距離k ↑爬升 時數」（`.pday`，寬度夠才顯示）。
+- **不自動分天**（使用者：照別人軌跡時間切會一天很弱、隔天爆量；「留著，我要開再開」）：匯入 GPX 先當一天，`autoCuts` 結果存 `T.auto={km,how}`，高度圖按鈕 `[data-pb=auto]`「自動分天」才套用（toastAct 可復原）。
 
 ## 設計原則（使用者明確要求過）
 - 全 App 低飽和、軍事風；圖示一律單色線條 SVG（`ic('name')`、`ICO2`），**不用彩色 emoji、不用白色**；SOS／偏航警告才用醒目紅。

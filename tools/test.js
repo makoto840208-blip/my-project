@@ -45,7 +45,7 @@ async function newPage(b, vp) {
   if (!TILES) await p.route(/wmts\.nlsc\.gov\.tw|tile\.opentopomap\.org|tile\.openstreetmap\.org|arcgisonline\.com/, r => r.fulfill({ body: BLANK, contentType: 'image/png' }));
   await p.route(/brouter\.de/, r => (p._brouter ? p._brouter(r) : r.abort()));
   await p.route(/firebasedatabase\.app|googleapis\.com/, r => r.abort());
-  await p.route(/overpass/, r => (p._ovp = (p._ovp || 0) + 1, p._ovpBody = r.request().postData() || '') && r.fulfill({ body: JSON.stringify({ elements: FAKE_PEAKS.map((q, i) => ({ type: 'node', id: i + 1, lat: q[1], lon: q[2], tags: Object.assign({ natural: 'peak', name: q[0] }, q[3] ? { ele: String(q[3]) } : {}) })) }), contentType: 'application/json' }));
+  await p.route(/overpass/, r => /tourism/.test(decodeURIComponent(r.request().postData() || '')) ? (p._ovpC = (p._ovpC || 0) + 1, r.fulfill({ body: JSON.stringify({ elements: FAKE_CAMPS }), contentType: 'application/json' })) : (p._ovp = (p._ovp || 0) + 1, p._ovpBody = r.request().postData() || '') && r.fulfill({ body: JSON.stringify({ elements: FAKE_PEAKS.map((q, i) => ({ type: 'node', id: i + 1, lat: q[1], lon: q[2], tags: Object.assign({ natural: 'peak', name: q[0] }, q[3] ? { ele: String(q[3]) } : {}) })) }), contentType: 'application/json' }));
   return { ctx, p };
 }
 const idle = p => p.evaluate(() => new Promise(r => { const m = window.__gp && window.__gp.MAP.m; if (!m) return r(); let d = false; const f = () => { if (!d) { d = true; r(); } }; if (!m.isMoving() && m.loaded()) setTimeout(f, 120); else m.once('idle', f); setTimeout(f, 3000); }));
@@ -90,6 +90,11 @@ async function planTwoPoints(p) {
 
 
 // 假的 OpenStreetMap 山頭（在測試路線附近）
+/* 假的 OSM 營地／山屋：兩個在路線旁、一個 way（用 center）、一個公車亭（要濾掉）、一個很遠（不顯示） */
+const FAKE_CAMPS = [{ type: 'node', id: 901, lat: 24.0692, lon: 121.2746, tags: { tourism: 'camp_site', name: '測試營地' } },
+  { type: 'way', id: 902, center: { lat: 24.0827, lon: 121.3090 }, tags: { tourism: 'wilderness_hut', name: '測試山屋', ele: '2600' } },
+  { type: 'node', id: 903, lat: 24.0971, lon: 121.3366, tags: { amenity: 'shelter', shelter_type: 'bus_stop', name: '公車亭' } },
+  { type: 'node', id: 904, lat: 24.3000, lon: 121.6000, tags: { tourism: 'alpine_hut', name: '遠方山屋' } }];
 const FAKE_PEAKS = [['北測峰', 24.1155, 121.2950, 3200], ['東測山', 24.0705, 121.3540, 3100], ['西南測山', 24.0450, 121.2680, 2900], ['小測山', 24.0800, 121.3100, 2400], ['無高度山', 24.0600, 121.3000, null], ['遠方山', 24.5000, 121.6000, 3500]];
 const ME = { la: 24.0705, lo: 121.2950 };
 
@@ -822,6 +827,47 @@ T('3D 負擔（v108）：省電模式最多傾斜 60°、山名最多 12 個、�
   const r = await p.evaluate(async () => { const m = window.__gp.MAP.m, PK = window.__gp.fn('PK'); PK.list = Array.from({ length: 60 }, (_, i) => ({ n: '測' + i, e: 2000 + i, la: 24.0 + (i % 8) * 0.012, lo: 121.25 + Math.floor(i / 8) * 0.012 })); window.__gp.fn('pkMarkers')();
     const n0 = PK.mks.length; m.jumpTo({ pitch: 85 }); const pmax = m.getPitch(); let mid = -1; m.once('move', () => { mid = PK.mks.length; }); m.panBy([30, 0], { duration: 0 }); await new Promise(r => setTimeout(r, 600)); return { n0, pmax, mid, n1: PK.mks.length }; });
   ok(r.pmax <= 60.01, '省電 3D 傾斜上限應 60°：' + r.pmax); ok(r.n0 <= 12 && r.n1 <= 12, '3D 山名最多 12：' + JSON.stringify(r)); ok(r.mid === 0, '移動中山名要先拿掉：' + JSON.stringify(r));
+});
+T('營地（v114）：地圖資料的營地山屋標在路線旁（濾掉公車亭、遠的），點了可在這裡過夜、再點取消', async p => {
+  await loadGpx(p); await p.waitForFunction(() => document.querySelectorAll('.mk-cp').length >= 2, null, { timeout: 15000 });
+  const r = await p.evaluate(() => ({ n: [...document.querySelectorAll('.mk-cp')].map(e => e.title), days: window.__gp.S.route.segs.length, auto: !!document.querySelector('[data-pb=auto]'), tick: document.querySelectorAll('#profSvg .pcp').length }));
+  ok(r.n.includes('測試營地') && r.n.includes('測試山屋') && !r.n.includes('公車亭') && !r.n.includes('遠方山屋'), '營地標記不對：' + r.n);
+  ok(r.days === 1, '匯入後不該自動分天：' + r.days); ok(r.tick >= 2, '高度圖要有帳篷記號：' + r.tick);
+  await p.evaluate(() => { [...document.querySelectorAll('.mk-cp')].find(e => e.title === '測試營地').click(); }); await p.waitForTimeout(200);
+  const pop = await p.evaluate(() => document.querySelector('.cppop').textContent);
+  ok(/在這裡過夜的話/.test(pop) && /第 1 天 \d+\.\d km ↑\d+/.test(pop) && /地圖資料/.test(pop), '彈出內容不對：' + pop);
+  await p.evaluate(() => document.querySelector('.cppop [data-cpa=night]').click()); await p.waitForTimeout(300);
+  const s = await p.evaluate(() => ({ L: window.__gp.S.route.segs.map(g => g.to), cuts: window.__gp.S.route.trk.cuts.length, on: document.querySelector('.mk-cp.on') && document.querySelector('.mk-cp.on').title, lbl: document.querySelector('#profSvg .pday') && document.querySelector('#profSvg .pday').textContent }));
+  ok(s.cuts === 1 && s.L.length === 2 && s.L[0] === '測試營地' && s.on === '測試營地', '過夜沒設好：' + JSON.stringify(s));
+  ok(/^\d+\.\dk ↑\d+/.test(s.lbl || ''), '高度圖每天要有距離爬升：' + s.lbl);
+  await shot(p, 'camp');
+  await p.evaluate(() => { [...document.querySelectorAll('.mk-cp')].find(e => e.title === '測試營地').click(); }); await p.waitForTimeout(200);
+  const pop2 = await p.evaluate(() => document.querySelector('.cppop').textContent); ok(/目前在這裡過夜/.test(pop2), '已過夜的要說明：' + pop2);
+  await p.evaluate(() => document.querySelector('.cppop [data-cpa=night]').click()); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.__gp.S.route.trk.cuts.length === 0 && window.__gp.S.route.segs.length === 1), '取消過夜沒生效');
+});
+T('營地（v114）：長按地圖加自己的營地、存起來、可刪除復原；關掉圖層就不顯示', async p => {
+  await loadGpx(p); await p.waitForFunction(() => document.querySelectorAll('.mk-cp').length >= 2, null, { timeout: 15000 });
+  await p.evaluate(() => { const m = window.__gp.MAP.m, q = window.__gp.S.route.trk.p[700]; m.fire('contextmenu', { lngLat: { lat: q[0] + 0.001, lng: q[1] }, point: { x: 0, y: 0 } }); });
+  await p.waitForTimeout(200); await p.fill('.cppop [data-cpn]', '我的營地'); await p.click('.cppop [data-cpadd]'); await p.waitForTimeout(300);
+  const r = await p.evaluate(() => ({ mk: [...document.querySelectorAll('.mk-cp.cp-mine')].map(e => e.title), ls: JSON.parse(localStorage.getItem('gearPlanner.campsMine') || '[]').map(c => c.n), plan: (window.__gp.S.route.campsU || []).map(c => c.n) }));
+  ok(r.mk.includes('我的營地') && r.ls.includes('我的營地') && r.plan.includes('我的營地'), '自己加的營地沒存好：' + JSON.stringify(r));
+  await p.evaluate(() => document.querySelector('.mk-cp.cp-mine').click()); await p.waitForTimeout(150); await p.evaluate(() => document.querySelector('.cppop [data-cpa=del]').click()); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !document.querySelector('.mk-cp.cp-mine') && !(window.__gp.S.route.campsU || []).length), '刪除沒生效');
+  await p.evaluate(() => document.querySelector('#toast button').click()); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !!document.querySelector('.mk-cp.cp-mine')), '復原沒回來');
+  await p.evaluate(() => window.__gp.fn('cpShowSet')(false)); ok(await p.evaluate(() => !document.querySelector('.mk-cp') && !document.querySelector('#profSvg .pcp')), '關掉後還在');
+  await p.evaluate(() => window.__gp.fn('cpShowSet')(true));
+});
+T('營地（v114）：GPX 有時間或營地航點時，不自動分天，按「自動分天」才切、可復原', async p => {
+  const pts = Array.from({ length: 300 }, (_, i) => { const t0 = Date.parse('2026-11-09T06:00:00+08:00') + i * 60e3 + (i >= 150 ? 20 * 3600e3 : 0); return `<trkpt lat="${(24.05 + i * 0.0002).toFixed(6)}" lon="${(121.25 + i * 0.0002).toFixed(6)}"><ele>${2000 + i * 3}</ele><time>${new Date(t0).toISOString()}</time></trkpt>`; }).join('');
+  const f = path.join(require('os').tmpdir(), 'gp_time.gpx'); require('fs').writeFileSync(f, `<?xml version="1.0"?><gpx version="1.1" creator="t"><trk><name>兩天</name><trkseg>${pts}</trkseg></trk></gpx>`);
+  await p.setInputFiles('#gpxFile', f); await p.waitForFunction(() => window.__gp.S.route.trk && document.querySelector('[data-pb=auto]'), null, { timeout: 15000 });
+  ok(await p.evaluate(() => window.__gp.S.route.segs.length === 1), '匯入後應該先一天');
+  await p.evaluate(() => document.querySelector('[data-pb=auto]').click()); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.__gp.S.route.segs.length === 2), '按自動分天要切成兩天');
+  await p.evaluate(() => document.querySelector('#toast button').click()); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => window.__gp.S.route.segs.length === 1), '復原要回到一天');
 });
 T('氣象署：週預報表解析（class 版／黏在一起版／晚上開頭）', async p => {
   const H1 = cwaWeekHtml(), H2 = cwaWeekHtml({ glued: true, startNight: true, tn: Array.from({ length: 13 }, (_, i) => i === 0 ? -3 : 4), tx: Array.from({ length: 13 }, () => 11) });

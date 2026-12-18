@@ -389,6 +389,8 @@ html,body,*{scrollbar-color:#4a4a36 #12150e;scrollbar-width:thin}
 #mapBig{position:absolute;right:6px;bottom:6px;z-index:500;background:rgba(17,21,15,.85)}
 .maplibregl-map{font:12px/1.4 system-ui,sans-serif}
 .mk-dot{width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}.mk-start{width:14px;height:14px;background:#8fae7a}.mk-wp{width:8px;height:8px;background:#cfaa70;border-color:#11150f}
+.mk-cp{display:flex;align-items:center;gap:2px;cursor:pointer;pointer-events:auto}.mk-cp i{display:block;line-height:0}.mk-cp span{font-size:10.5px;color:#e8d9b5;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}.mk-cp.on span{color:#ffe14d;font-weight:700}.maplibregl-map.mv3d .mk-cp span{visibility:hidden}
+.cppop{font-size:12.5px;line-height:1.5;color:#e8d9b5}.cppop .cpm{color:#a79f88;font-size:11.5px}.cppop .cpd{margin:5px 0 7px;color:#d9cfae}.cppop input{background:#141a11;color:#e8d9b5;border:1px solid #6b5a3c;border-radius:4px;padding:5px 7px;font:inherit;box-sizing:border-box}
 .mk-camp{display:flex;align-items:center;gap:4px;pointer-events:auto}.mk-campdot{width:12px;height:12px;background:#e8b04a;display:inline-block}
 .mk-cur{width:14px;height:14px;border-radius:50%;background:#e0715f;border:2px solid #fff;pointer-events:none}
 .maplibregl-map.mv3d .mk-pk{visibility:hidden}.maplibregl-map.edon .maplibregl-marker{pointer-events:none!important}.maplibregl-map.edon .maplibregl-marker *{pointer-events:none!important}/* 編輯路線時，起點／營地／航點標記不攔點擊，才點得到下面的控制點 */.mk-pk{display:flex;flex-direction:column;align-items:center;pointer-events:none}.mk-pk i{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #cfc6a8;order:2}.mk-pk span{order:1;font-size:10.5px;color:#f0e6c8;background:rgba(17,21,15,.72);padding:0 4px;border-radius:3px;white-space:nowrap;line-height:1.35}.mk-pk small{color:#a9a48f;font-size:9.5px}
@@ -2339,9 +2341,9 @@ function mapSetRoute(P,idx,nTurn){MAP.lastRoute=[P,idx,nTurn];const feats=[];for
 function altsMap(){const f=[];let nav=false;try{nav=NAV.on;}catch(e){}if(!nav)(S.route.segs||[]).forEach(g=>{if(!g.ret&&g.alts&&g.alts.length>1)g.alts.forEach((o,k)=>{if(k!==g.altSel)f.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:o.lp.map(q=>[q[1],q[0]])}});});});try{mapSrc('alts',{type:'FeatureCollection',features:f});}catch(e){}}
 function mapSetBase(k){try{localStorage.setItem('gearPlanner.mapBase',k);}catch(e){}mapApplyStyle();}
 class LayerCtl{onAdd(){const d=document.createElement('div');d.className='maplibregl-ctrl maplibregl-ctrl-group lyrctl';
-    d.innerHTML=`<button type="button" title="切換底圖" aria-label="切換底圖" style="display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><div class="lyrmenu" hidden>${Object.entries(BASES).map(([k,b])=>`<button type="button" data-base="${k}">${b.name}</button>`).join('')}<button type="button" data-3d style="border-top:1px solid var(--line)">3D 地形</button><button type="button" data-pks>山頭名稱</button><button type="button" data-pwr style="border-top:1px solid var(--line)">省電模式</button></div>`;
-    const menu=d.querySelector('.lyrmenu');try{hScrollMouse(menu);}catch(e){}document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!d.contains(e.target))menu.hidden=true;},true);d.firstChild.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;mapApplyStyle();try{map3dApply();pkShowSet(PK.show);pwrBtn();}catch(err){}};
-    /* v108：選了不關，可以連續切底圖／3D／山名／省電；點選單外面或再按圖層鈕才關 */menu.onclick=e=>{e.stopPropagation();if(e.target.closest('[data-3d]')){map3dToggle();return;}if(e.target.closest('[data-pks]')){pkShowSet(!PK.show);return;}if(e.target.closest('[data-pwr]')){pwrSet(!PWR.save);return;}const b=e.target.closest('[data-base]');if(b)mapSetBase(b.dataset.base);};this._d=d;return d;}onRemove(){this._d.remove();}}
+    d.innerHTML=`<button type="button" title="切換底圖" aria-label="切換底圖" style="display:flex;align-items:center;justify-content:center"><svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><div class="lyrmenu" hidden>${Object.entries(BASES).map(([k,b])=>`<button type="button" data-base="${k}">${b.name}</button>`).join('')}<button type="button" data-3d style="border-top:1px solid var(--line)">3D 地形</button><button type="button" data-pks>山頭名稱</button><button type="button" data-cps>營地山屋</button><button type="button" data-pwr style="border-top:1px solid var(--line)">省電模式</button></div>`;
+    const menu=d.querySelector('.lyrmenu');try{hScrollMouse(menu);}catch(e){}document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!d.contains(e.target))menu.hidden=true;},true);d.firstChild.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;mapApplyStyle();try{map3dApply();pkShowSet(PK.show);pwrBtn();}catch(err){}try{document.querySelectorAll('.lyrmenu [data-cps]').forEach(b=>{b.classList.toggle('on',CP.show);b.textContent=CP.show?'營地山屋：開':'營地山屋：關';});}catch(err){}};
+    /* v108：選了不關，可以連續切底圖／3D／山名／省電；點選單外面或再按圖層鈕才關 */menu.onclick=e=>{e.stopPropagation();if(e.target.closest('[data-3d]')){map3dToggle();return;}if(e.target.closest('[data-pks]')){pkShowSet(!PK.show);return;}if(e.target.closest('[data-cps]')){cpShowSet(!CP.show);return;}if(e.target.closest('[data-pwr]')){pwrSet(!PWR.save);return;}const b=e.target.closest('[data-base]');if(b)mapSetBase(b.dataset.base);};this._d=d;return d;}onRemove(){this._d.remove();}}
 // 3D 地形：規劃和導航各自一個開關（導航預設關、打開先提醒耗電）；黑屏時關地形；導航中跟隨／跟著方向轉時降低繪製解析度
 const M3D={want:false,navWant:false,on:false};try{M3D.want=localStorage.getItem('gearPlanner.map3d')==='1';M3D.navWant=localStorage.getItem('gearPlanner.map3dNav')==='1';}catch(e){}
 /* v108：3D 開著時頁面被瀏覽器殺掉（手機記憶體不夠，黑屏後要重開）→ 下次開啟先把 3D 關掉，免得一開又當 */
@@ -2453,7 +2455,7 @@ async function renderMap(P,idx,WP,nTurn,T){const box=$('#rmap');if(!box)return;M
     try{ctrRegister();}catch(e){}
     MAP.m=new maplibregl.Map({container:box,style:mapStyle(),center:[121,23.7],zoom:7,attributionControl:{compact:true},cooperativeGestures:true,pixelRatio:prFull(),fadeDuration:0,maxTileCacheSize:200,dragRotate:false,pitchWithRotate:false,touchPitch:false,maxPitch:0,
       locale:{'CooperativeGesturesHandler.WindowsHelpText':'按住 Ctrl 再滾動來縮放地圖','CooperativeGesturesHandler.MacHelpText':'按住 ⌘ 再滾動來縮放地圖','CooperativeGesturesHandler.MobileHelpText':'用兩指移動地圖，或按「全螢幕地圖」','NavigationControl.ResetBearing':'轉回正北','NavigationControl.ZoomIn':'放大','NavigationControl.ZoomOut':'縮小'}});
-    MAP.m.touchZoomRotate.disableRotation();MAP.m.invalidateSize=()=>MAP.m.resize();try{midDrag3d(MAP.m);}catch(e){}MAP.touch=touch;
+    MAP.m.touchZoomRotate.disableRotation();MAP.m.on('contextmenu',e=>{try{if(DRAW.on||TRIM.on||MEAS.on||ED.on||!e.lngLat)return;if(e.originalEvent)e.originalEvent.preventDefault();cpAddPop(e.lngLat);}catch(err){}});MAP.m.invalidateSize=()=>MAP.m.resize();try{midDrag3d(MAP.m);}catch(e){}MAP.touch=touch;
     /* v108：繪圖（WebGL）被手機中斷時：關掉 3D、等它自己恢復；6 秒還沒恢復就存檔重開這一頁（不再停在黑畫面） */
     MAP.m.on('webglcontextlost',()=>{GL3D.lost=Date.now();try{if(M3D.want||M3D.navWant){M3D.want=M3D.navWant=false;localStorage.setItem('gearPlanner.map3d','0');localStorage.setItem('gearPlanner.map3dNav','0');}}catch(e){}GL3D.mark(false);
       toast('地圖顯示被手機中斷（記憶體不夠），已關掉 3D，恢復中…');toastLong(6000);clearTimeout(GL3D.t);GL3D.t=setTimeout(()=>{if(!GL3D.lost)return;try{if(dirty)savePlan();}catch(e){}location.reload();},6000);});
@@ -2475,6 +2477,7 @@ async function renderMap(P,idx,WP,nTurn,T){const box=$('#rmap');if(!box)return;M
   if(key!==MAP.key){MAP.key=key;setTimeout(()=>{MAP.m.resize();mapFit(P,24);},60);}else setTimeout(()=>MAP.m.resize(),60);
   try{marksRender();teamLocRender();measRender();}catch(e){}
   try{pkMarkers();pkFixMap();pkEnsure(P);}catch(e){}
+  try{cpRender();if(S.route.trk)cpEnsure(S.route.trk.p);}catch(e){}
 }
 // --- GPS 定位 ---
 function nearestIdx(P,lat,lon){let bi=0,bd=1e9;for(let i=0;i<P.length;i++){const d=hav({lat:P[i][0],lon:P[i][1]},{lat,lon});if(d<bd){bd=d;bi=i;}}return [bi,bd];}
@@ -2852,6 +2855,80 @@ function pkMarkers(){(PK.mks||[]).forEach(m=>m.remove());PK.mks=[];const m=MAP.m
     const w=String(p.n).length*12+String(p.e).length*7+18,h=20,x=q.x-w/2,y=q.y-h-6;if(!fits(x-3,y-3,w+6,h+6))continue;boxes.push([x,y,w,h]);
     const el=mkEl('mk-pk',`<i></i><span>${esc(p.n)}<small> ${p.e}</small></span>`);PK.mks.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([p.lo,p.la]).addTo(m));}}
 function pkShowSet(v){PK.show=!!v;try{localStorage.setItem('gearPlanner.peakShow',v?'1':'0');}catch(e){}pkMarkers();document.querySelectorAll('.lyrmenu [data-pks]').forEach(b=>{b.classList.toggle('on',PK.show);b.textContent=PK.show?'山頭名稱：開':'山頭名稱：關';});}
+
+/* ── 營地／山屋（v114）：GPX 航點（名字有營地／山屋）＋OpenStreetMap（tourism=alpine_hut/wilderness_hut/camp_site、amenity=shelter）＋自己長按地圖加的。
+   只顯示離路線 0.8 km 內的；點了可「在這裡過夜」（加換天點）。OSM 的營地資料台灣不齊，只當參考 */
+const CP={osm:[],bb:null,ts:0,busy:false,mine:[],show:true,mks:[],nk:'',nl:[]};
+try{const o=JSON.parse(localStorage.getItem('gearPlanner.camps')||'null');if(o&&Array.isArray(o.l)){CP.osm=o.l.map(q=>({n:q[0],e:q[1],la:q[2],lo:q[3],k:q[4]}));CP.bb=o.bb;CP.ts=o.ts||0;}}catch(e){}
+try{const v=JSON.parse(localStorage.getItem('gearPlanner.campsMine')||'[]');if(Array.isArray(v))CP.mine=v;}catch(e){}
+try{CP.show=localStorage.getItem('gearPlanner.campShow')!=='0';}catch(e){}
+const CP_K={hut:'山屋',camp:'營地',shelter:'避難小屋'},CP_SRC={gpx:'GPX 航點',osm:'地圖資料（OpenStreetMap，可能不齊或過時）',mine:'自己加的'};
+const CP_COL={gpx:'#cfaa70',osm:'#9bb58a',mine:'#c8845a'};
+const cpTent=(src,on)=>`<svg viewBox="0 0 24 24" width="${on?20:16}" height="${on?20:16}" aria-hidden="true"><path d="M12 3 L2.5 20.5 H21.5 Z" fill="${src==='osm'?'rgba(20,26,17,.75)':CP_COL[src]}" stroke="${src==='osm'?CP_COL.osm:'#141a11'}" stroke-width="${src==='osm'?2:1.4}" stroke-linejoin="round"/><path d="M12 10.5 L8.6 20.5 H15.4 Z" fill="#141a11"/>${on?`<circle cx="12" cy="12" r="11" fill="none" stroke="#ffe14d" stroke-width="1.6"/>`:''}</svg>`;
+function cpBB(P){let s=90,w=180,n=-90,e=-180;for(const q of P){if(q[0]<s)s=q[0];if(q[0]>n)n=q[0];if(q[1]<w)w=q[1];if(q[1]>e)e=q[1];}const pd=0.03;return [+(s-pd).toFixed(3),+(w-pd).toFixed(3),+(n+pd).toFixed(3),+(e+pd).toFixed(3)];}
+const cpCovers=bb=>!!(CP.bb&&CP.bb[0]<=bb[0]&&CP.bb[1]<=bb[1]&&CP.bb[2]>=bb[2]&&CP.bb[3]>=bb[3]);
+async function cpFetch(bb){const B=bb.join(','),q=`[out:json][timeout:25];(nwr["tourism"~"^(alpine_hut|wilderness_hut|camp_site)$"](${B});nwr["amenity"="shelter"](${B}););out center 500;`;
+  for(const u of PK_OVP){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;const j=await r.json();
+      return (j.elements||[]).map(x=>{const t=x.tags||{},la=x.lat!=null?x.lat:x.center&&x.center.lat,lo=x.lon!=null?x.lon:x.center&&x.center.lon;if(!isFinite(la)||!isFinite(lo))return null;
+        if(t.natural==='peak')return null;const st=String(t.shelter_type||'');if(!t.tourism&&/public_transport|bus_stop|picnic|sun_shelter|field_shelter|changing|toilet|parking/.test(st))return null;
+        const k=t.tourism==='camp_site'?'camp':t.tourism?'hut':'shelter',e=parseFloat(String(t.ele||'').replace(/[^\d.]/g,''));
+        return {n:String(t['name:zh-Hant']||t['name:zh_TW']||t.name||'').trim().slice(0,20)||('（沒名字的'+CP_K[k]+'）'),e:e>0&&e<4000?Math.round(e):null,la:+(+la).toFixed(6),lo:+(+lo).toFixed(6),k};}).filter(Boolean);}catch(e){}}
+  return null;}
+async function cpEnsure(P,force){if(CP.busy||!P||P.length<2||!navigator.onLine)return;const bb=cpBB(P);if(!force&&cpCovers(bb))return;
+  CP.busy=true;try{const L=await cpFetch(bb);if(L){CP.osm=L;CP.bb=bb;CP.ts=Date.now();try{localStorage.setItem('gearPlanner.camps',JSON.stringify({l:L.map(c=>[c.n,c.e,c.la,c.lo,c.k]),bb,ts:CP.ts}));}catch(e){}CP.nk='';cpRender();try{renderProfile();}catch(e){}}}finally{CP.busy=false;}}
+/* 路線附近的營地（依路線 km 排）：{n,e,la,lo,k,src,id,i(在 trkFull 的索引),off(離路線 km)} */
+function cpNear(){const T=S.route.trk;if(!T||!T.p||T.p.length<2)return [];const P=T.p,n=P.length-1;
+  const plan=(S.route.campsU||[]).filter(c=>!CP.mine.some(m=>m.id===c.id));
+  const key=n+':'+P[0][0]+','+P[0][1]+':'+P[n][0]+':'+(T.wps||[]).length+':'+CP.osm.length+':'+CP.ts+':'+CP.mine.length+':'+plan.length+':'+(CP.mine.concat(plan).map(c=>c.id+c.n).join());
+  if(key===CP.nk)return CP.nl;
+  let s=90,w=180,no=-90,e=-180;for(const q of P){if(q[0]<s)s=q[0];if(q[0]>no)no=q[0];if(q[1]<w)w=q[1];if(q[1]>e)e=q[1];}const pd=0.012;
+  const nearI=(la,lo)=>{let bi=0,bd=1e9;for(let i=0;i<=n;i++){const d=hav({lat:P[i][0],lon:P[i][1]},{lat:la,lon:lo});if(d<bd){bd=d;bi=i;}}return [bi,bd];};
+  const oth=CP.mine.concat(plan,CP.osm),out=[];(T.wps||[]).forEach(x=>{if(!CAMPRE.test(x.n)||!P[x.i])return;if(oth.some(c=>c.n===x.n&&hav({lat:c.la,lon:c.lo},{lat:P[x.i][0],lon:P[x.i][1]})<0.9))return;/* 設過夜時幫地圖資料／自己加的營地補的航點，不要再當成 GPX 營地重複畫 */out.push({n:x.n,e:P[x.i][2],la:P[x.i][0],lo:P[x.i][1],k:/營|camp/i.test(x.n)?'camp':'hut',src:'gpx',id:'g'+x.i,i:x.i,off:0});});
+  const add=(c,src)=>{if(c.la<s-pd||c.la>no+pd||c.lo<w-pd||c.lo>e+pd)return;const [i,d]=nearI(c.la,c.lo);if(d>0.8)return;
+    if(out.some(o=>hav({lat:o.la,lon:o.lo},{lat:c.la,lon:c.lo})<0.15))return;out.push({n:c.n,e:c.e!=null?c.e:P[i][2],la:c.la,lo:c.lo,k:c.k||'camp',src,id:c.id||('o'+c.la+','+c.lo),i,off:d});};
+  CP.mine.concat(plan).forEach(c=>add(c,'mine'));CP.osm.forEach(c=>add(c,'osm'));
+  out.sort((a,b)=>P[a.i][3]-P[b.i][3]);CP.nk=key;CP.nl=out;return out;}
+const cpIsCut=c=>{const T=S.route.trk;if(!T)return false;const P=trkFull(T);return T.cuts.some(x=>P[x]&&Math.abs(P[x][3]-P[c.i][3])<0.3);};
+function cpRender(){(CP.mks||[]).forEach(m=>m.remove());CP.mks=[];const m=MAP.m;if(!m||!MAP.loaded)return;
+  const T=S.route.trk;if(T){const mine=CP.mine.filter(c=>{const P=T.p;return P.some((q,i)=>i%5===0&&Math.abs(q[0]-c.la)<0.02&&Math.abs(q[1]-c.lo)<0.02);});const js=JSON.stringify(mine);if(js!==JSON.stringify(S.route.campsU||[])&&(mine.length||S.route.campsU)){const keep=(S.route.campsU||[]).filter(c=>!CP.mine.some(x=>x.id===c.id)&&!(CP.del||{})[c.id]);S.route.campsU=mine.concat(keep);}}
+  if(!CP.show)return;
+  cpNear().forEach(c=>{const on=cpIsCut(c),el=mkEl('mk-cp cp-'+c.src+(on?' on':''),`<i>${cpTent(c.src,on)}</i><span>${esc(c.n)}</span>`);el.dataset.cp=c.id;el.title=c.n;
+    el.addEventListener('click',ev=>{ev.stopPropagation();if(DRAW.on||TRIM.on||MEAS.on||ED.on){m.fire('click',{lngLat:{lat:c.la,lng:c.lo}});return;}cpPop(c);});
+    CP.mks.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([c.lo,c.la]).addTo(m));});}
+function cpShowSet(v){CP.show=!!v;try{localStorage.setItem('gearPlanner.campShow',v?'1':'0');}catch(e){}cpRender();try{renderProfile();}catch(e){}document.querySelectorAll('.lyrmenu [data-cps]').forEach(b=>{b.classList.toggle('on',CP.show);b.textContent=CP.show?'營地山屋：開':'營地山屋：關';});}
+/* 如果在這裡過夜：前一天（上一個換天點→這裡）與之後（這裡→下一個換天點）的量 */
+function cpDayInfo(c){const T=S.route.trk,P=trkFull(T),n=P.length-1,cuts=T.cuts.filter(x=>Math.abs(P[x][3]-P[c.i][3])>=0.3);
+  const a=Math.max(0,...cuts.filter(x=>x<c.i)),b=Math.min(n,...cuts.filter(x=>x>c.i)),dy=1+cuts.filter(x=>x<c.i).length;nbCum(P);
+  const f=(x,y)=>`${(P[y][3]-P[x][3]).toFixed(1)} km ↑${Math.round(NB.cu[y]-NB.cu[x])} ↓${Math.round(NB.cd[y]-NB.cd[x])}${(()=>{const h=nbLegH(P,x,y);return h?' 約 '+hm2(h):'';})()}`;
+  return {dy,before:f(a,c.i),after:c.i<n?f(c.i,b):''};}
+function cpPop(c){const T=S.route.trk,m=MAP.m;if(!m)return;const P=T?trkFull(T):null,on=cpIsCut(c);
+  let h=`<div class="cppop"><b>${esc(c.n)}</b><div class="cpm">${CP_K[c.k]||'營地'}・${CP_SRC[c.src]}</div>`;
+  if(P){h+=`<div class="cpm">路線 ${P[c.i][3].toFixed(1)} km 處${c.off>0.05?`（離路線 ${Math.round(c.off*1000)} m）`:''}${c.e!=null?'・'+c.e+' m':''}</div>`;
+    const I=cpDayInfo(c);h+=`<div class="cpd">${on?'目前在這裡過夜':'在這裡過夜的話'}：<br>第 ${I.dy} 天 ${I.before}${I.after?`<br>隔天到下個換天點 ${I.after}`:''}</div>`;
+    h+=`<button type="button" class="btn sm" data-cpa="night">${on?'取消在這裡過夜':'在這裡過夜'}</button>`;}
+  else h+=`<div class="cpm">要先有路線（GPX、畫路線）才能設過夜</div>`;
+  if(c.src==='mine')h+=` <button type="button" class="btn sm" data-cpa="del">刪除</button>`;
+  h+='</div>';if(CP.pop)CP.pop.remove();
+  const pp=CP.pop=new maplibregl.Popup({closeButton:true,offset:14,maxWidth:'280px'}).setLngLat([c.lo,c.la]).setHTML(h).addTo(m);
+  pp.getElement().addEventListener('click',ev=>{const b=ev.target.closest('[data-cpa]');if(!b)return;ev.stopPropagation();pp.remove();if(b.dataset.cpa==='night')cpNight(c);else cpDel(c);});}
+function cpNight(c){const T=S.route.trk;if(!T)return;const P=trkFull(T),near=T.cuts.find(x=>Math.abs(P[x][3]-P[c.i][3])<0.3);undoPush();
+  if(near!=null){T.cuts=T.cuts.filter(x=>x!==near);if(c.src!=='gpx')T.wps=T.wps.filter(w=>!(w.n===c.n&&Math.abs(T.p[w.i][3]-P[c.i][3])<0.3));toast(`已取消在「${c.n}」過夜`);}
+  else{T.cuts.push(c.i);if(c.src!=='gpx'&&c.i<T.p.length&&!T.wps.some(w=>Math.abs(T.p[w.i][3]-T.p[c.i][3])<0.05)){T.wps.push({n:c.n,i:c.i});T.wps.sort((a,b)=>a.i-b.i);}toast(`第 ${cpDayInfo(c).dy} 天在「${c.n}」過夜`);}
+  CP.nk='';rebuildFromTrk({renameEnds:true});}
+function cpDel(c){const i=CP.mine.findIndex(x=>x.id===c.id),old=i>=0?CP.mine[i]:null;if(i>=0)CP.mine.splice(i,1);CP.del=CP.del||{};CP.del[c.id]=1;S.route.campsU=(S.route.campsU||[]).filter(x=>x.id!==c.id);
+  try{localStorage.setItem('gearPlanner.campsMine',JSON.stringify(CP.mine));}catch(e){}CP.nk='';setDirty(true);cpRender();try{renderProfile();}catch(e){}
+  toastAct(`已刪除「${c.n}」`,'復原',()=>{if(old)CP.mine.push(old);delete CP.del[c.id];try{localStorage.setItem('gearPlanner.campsMine',JSON.stringify(CP.mine));}catch(e){}CP.nk='';setDirty(true);cpRender();try{renderProfile();}catch(e){}});}
+function cpAdd(n,la,lo){n=String(n||'').trim().slice(0,20)||'營地';const T=S.route.trk;let e=null;
+  if(T){const [i,d]=nearestIdx(T.p,la,lo);if(d<0.3&&T.p[i][2]!=null)e=T.p[i][2];}
+  const c={id:'m'+Date.now().toString(36),n,la:+(+la).toFixed(6),lo:+(+lo).toFixed(6),e,k:/山屋|山莊|小屋|避難|hut/i.test(n)?'hut':'camp'};CP.mine.push(c);
+  try{localStorage.setItem('gearPlanner.campsMine',JSON.stringify(CP.mine));}catch(err){}CP.nk='';setDirty(true);cpRender();try{renderProfile();}catch(err){}
+  const near=cpNear().find(x=>x.id===c.id);toast(near?`已加營地「${n}」，點它可以設過夜`:`已加營地「${n}」（離路線超過 0.8 km，地圖上不會顯示）`);return c;}
+/* 長按地圖（電腦：右鍵）→ 加營地／山屋 */
+function cpAddPop(ll){const m=MAP.m;if(!m)return;if(CP.pop)CP.pop.remove();
+  const pp=CP.pop=new maplibregl.Popup({closeButton:true,offset:6,maxWidth:'260px'}).setLngLat(ll).setHTML(`<div class="cppop"><b>在這裡加營地／山屋</b><div class="cpm">存在這支手機，同一區的路線都看得到；也會跟著規劃同步給隊友</div><input type="text" data-cpn maxlength="20" placeholder="名稱，例如 雲水山營地" style="width:100%;margin:6px 0"><button type="button" class="btn sm" data-cpadd>加入</button></div>`).addTo(m);
+  const el=pp.getElement(),inp=el.querySelector('[data-cpn]');setTimeout(()=>{try{inp.focus();}catch(e){}},50);
+  const go=()=>{const v=inp.value;pp.remove();cpAdd(v,ll.lat,ll.lng);};
+  el.querySelector('[data-cpadd]').addEventListener('click',ev=>{ev.stopPropagation();go();});inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();go();}});}
 // 目前的參考位置：新的 GPS → 推算位置 → 舊的 GPS → 地圖中心
 function pkRef(){const g=GPS.last;if(g&&Date.now()-g.t<10*60000)return {la:g.la,lo:g.lo,src:'gps'};if(NB.fix&&Date.now()-NB.fix.ts<3*3600e3)return {la:NB.fix.la,lo:NB.fix.lo,src:'fix'};if(g)return {la:g.la,lo:g.lo,src:'old'};
   if(MAP.m){const c=MAP.m.getCenter();return {la:c.lat,lo:c.lng,src:'map'};}return null;}
@@ -3355,7 +3432,7 @@ function navStrip(kind,keep){const st=$('#navStrip');if(!st)return;hScrollMouse(
   const L=$('#nsL'),T=$('#nsT'),H=$('#nsHint');H.classList.remove('w');
   if(kind==='layers'){let on3=false,pks=true;try{on3=M3D.navWant;pks=PK.show;}catch(e){}const bk=mapBaseKey();T.textContent='地圖圖層';H.textContent='左右滑看更多';
     L.innerHTML=Object.entries(BASES).map(([k,b])=>`<button type="button" class="nsi lb${k===bk?' on':''}" data-lb="${k}">${esc(b.name.replace(/（/,'\n（'))}</button>`).join('')
-      +`<button type="button" class="nsi lb${on3?' on':''}" data-l3d>3D 地形${on3?'：開':'（較耗電）'}</button><button type="button" class="nsi lb${pks?' on':''}" data-lpk>山頭名稱${pks?'：開':'：關'}</button>`;
+      +`<button type="button" class="nsi lb${on3?' on':''}" data-l3d>3D 地形${on3?'：開':'（較耗電）'}</button><button type="button" class="nsi lb${pks?' on':''}" data-lpk>山頭名稱${pks?'：開':'：關'}</button><button type="button" class="nsi lb${CP.show?' on':''}" data-lcp>營地山屋${CP.show?'：開':'：關'}</button>`;
     L.querySelectorAll('.lb').forEach(b=>{b.style.whiteSpace='pre-line';});}
   else{const B=npBox(kind);T.textContent=kind==='L'?'更多功能':'地圖';H.textContent=`長按可${kind==='L'?'固定到左邊':'固定到右邊'}（最多 3 個）`;
     L.innerHTML=NORD[kind].map(k=>{const o=B.bar.querySelector(`[${B.attr}="${k}"]`);if(!o||o.hidden)return '';const sv=o.querySelector('svg');
@@ -3372,7 +3449,7 @@ function navStrip(kind,keep){const st=$('#navStrip');if(!st)return;hScrollMouse(
     if(e.target.closest('[data-ns=x]')){st.hidden=true;return;}
     const lb=e.target.closest('[data-lb]');if(lb){const sl=$('#nsL').scrollLeft;mapSetBase(lb.dataset.lb);navStrip('layers',true);$('#nsL').scrollLeft=sl;return;}/* v108：選了不關，可以接著開關 3D／山名 */
     if(e.target.closest('[data-l3d]')){const sl=$('#nsL').scrollLeft;map3dToggle();setTimeout(()=>{if(!st.hidden&&st._k==='layers'){navStrip('layers',true);$('#nsL').scrollLeft=sl;}},60);return;}
-    if(e.target.closest('[data-lpk]')){const sl=$('#nsL').scrollLeft;pkShowSet(!PK.show);navStrip('layers',true);$('#nsL').scrollLeft=sl;return;}},true);
+    if(e.target.closest('[data-lpk]')){const sl=$('#nsL').scrollLeft;pkShowSet(!PK.show);navStrip('layers',true);$('#nsL').scrollLeft=sl;return;}if(e.target.closest('[data-lcp]')){const sl=$('#nsL').scrollLeft;cpShowSet(!CP.show);navStrip('layers',true);$('#nsL').scrollLeft=sl;return;}},true);
   // 點橫條外面就收起來（按「更多」本身由它自己切換）
   document.addEventListener('pointerdown',e=>{if(st.hidden||st.contains(e.target)||e.target.closest('[data-nav=menu],[data-nr=more],[data-nr=layers]'))return;st.hidden=true;},true);})();
 // 右邊按鈕的動作
@@ -3432,6 +3509,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-psplit]');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pb]');if(!b||!PROF.fn)return;const F=PROF.fn,P=F.P,k=b.dataset.pb,c=PROF.cur||0;
   if(k==='l'||k==='r'){const step=Math.max(0.02,F.D/300),t=P[c][3]+(k==='r'?step:-step);let i=c;if(k==='r')while(i<F.n&&P[i][3]<t)i++;else while(i>0&&P[i][3]>t)i--;F.setCur(i,true);return;}
   if(k==='rest'){const km=+P[c][3].toFixed(3);if(S.restKm!=null&&Math.abs(S.restKm-km)<0.05){S.restKm=null;}else{S.restKm=km;}setDirty(true);try{navBoard();}catch(err){}F.profRange();return;}
+  if(k==='auto'){const T=S.route.trk;if(!T||!T.auto)return;const old={cuts:T.cuts.slice(),sc:(T.sc||[]).slice()},Q=trkFull(T),cuts=T.auto.km.map(d=>{let i=0;while(i<Q.length-1&&Q[i][3]<d)i++;return i;}).filter(i=>i>0&&i<Q.length-1);
+    T.cuts=[...new Set(cuts)];T.sc=[];rebuildFromTrk({renameEnds:true});toastAct(`已${T.auto.how}：${T.cuts.length+1} 天`,'復原',()=>{T.cuts=old.cuts;T.sc=old.sc;rebuildFromTrk({renameEnds:true});});return;}
   if(k==='zoom'){PROF.zoom=PROF.zoom===1?2:PROF.zoom===2?4:1;PROF.vS=P[c][3]-F.D/PROF.zoom/2;renderProfile();return;}
   if(k==='a')PROF.a=c;else if(k==='b')PROF.b=c;else{PROF.a=PROF.b=null;}F.profRange();try{navBoard();}catch(err){}});
 document.addEventListener('click',e=>{if(!e.target.closest('[data-restx]'))return;e.stopPropagation();S.restKm=null;setDirty(true);navBoard();try{PROF.fn&&PROF.fn.profRange();}catch(err){}},true);
@@ -3471,7 +3550,10 @@ function renderProfile(){
     ${yMaj.map(v=>`<line x1="${pl}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--mut)" stroke-width="0.8" opacity=".75"/><text x="${pl-4}" y="${Y(v)+4}" font-size="12" font-weight="700" fill="var(--txt)" text-anchor="end">${v}</text>`).join('')}
     <g clip-path="url(#profClipT)"><g class="ppan">${xMin.map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${H-pb}" y2="${H-pb+3}" stroke="var(--mut)" stroke-width="0.8"/>${xMinLbl?`<text x="${X(v)}" y="${H-5}" font-size="9" fill="var(--mut)" text-anchor="middle">${v}</text>`:''}`).join('')}${xMaj.map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${H-pb}" y2="${H-pb+5}" stroke="var(--txt)" stroke-width="1.2"/><text x="${X(v)}" y="${H-4}" font-size="12.5" font-weight="700" fill="var(--txt)" text-anchor="middle">${v}</text>`).join('')}</g></g>
     <g clip-path="url(#profClip)"><g class="ppan" id="profPan">${xMaj.filter(v=>v>0).map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${pt}" y2="${H-pb}" stroke="var(--mut)" stroke-width="0.6" opacity=".45"/>`).join('')}<path d="${area}" fill="rgba(95,174,78,.18)"/><path d="${path}" fill="none" stroke="#8fae7a" stroke-width="1.6"/>
-    ${days.slice(0,-1).map((a,k)=>`<text x="${(X(P[a][3])+X(P[days[k+1]][3]))/2}" y="${pt+10}" font-size="11" fill="var(--coy2)" text-anchor="middle" font-weight="600">D${k+1}</text>`).join('')}
+    ${(()=>{if(!virt)nbCum(P);return days.slice(0,-1).map((a,k)=>{const b=days[k+1],x0=X(P[a][3]),x1=X(P[b][3]),cx=(x0+x1)/2,wd=x1-x0;
+      let s='';if(!virt&&wd>=58){const h=nbLegH(P,a,b);s=`${(P[b][3]-P[a][3]).toFixed(1)}k ↑${Math.round(NB.cu[b]-NB.cu[a])}${h&&wd>=84?' '+hm2(h):''}`;}
+      return `<text x="${cx}" y="${pt+10}" font-size="11" fill="var(--coy2)" text-anchor="middle" font-weight="600">D${k+1}</text>${s?`<text class="pday" x="${cx}" y="${pt+21}" font-size="9" fill="var(--coy2)" opacity=".85" text-anchor="middle" paint-order="stroke" stroke="#0e120c" stroke-width="2.5">${s}</text>`:''}`;}).join('');})()}
+    ${virt||!CP.show?'':cpNear().map(c=>{if(!P[c.i])return '';const x=X(P[c.i][3]),on=T.cuts.some(q=>Math.abs(P[q][3]-P[c.i][3])<0.3),y=H-pb-1;return `<path class="pcp" data-cpi="${c.i}" d="M${(x-5).toFixed(1)},${y} L${x.toFixed(1)},${y-10} L${(x+5).toFixed(1)},${y} Z" fill="${c.src==='osm'?'none':CP_COL[c.src]}" stroke="${on?'#ffe14d':c.src==='osm'?CP_COL.osm:'#141a11'}" stroke-width="${on?1.8:1.2}"><title>${esc(c.n)}（${CP_SRC[c.src]}）</title></path>`;}).join('')}
     ${ltz.map(([a,b])=>`<rect x="${a}" y="${pt}" width="${Math.max(0,b-a)}" height="${H-pb-pt}" fill="rgba(155,181,138,.13)"/><text x="${(a+b)/2}" y="${H-pb-4}" font-size="9.5" fill="#9bb58a" text-anchor="middle">輕裝</text>`).join('')}
     ${cuts.map(x=>`<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--coy)" stroke-width="1.8"/>`).join('')}
     ${scs.map(x=>`<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--coy2)" stroke-width="1" stroke-dasharray="4 3" opacity=".8"/>`).join('')}
@@ -3485,7 +3567,7 @@ function renderProfile(){
   const svg=$('#profSvg');
   const at=ev=>{const r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,d=Math.max(0,Math.min(D,(PROF.vS||0)+(x-pl)/(W-pl-6)*D/(PROF.zoom||1)));let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(P[m][3]<d)lo=m+1;else hi=m;}return lo>0&&Math.abs(P[lo-1][3]-d)<Math.abs(P[lo][3]-d)?lo-1:lo;};
   const curEl=$('#profCur'),readEl=$('#profRead');let raf=0,lastEv=null;
-  readEl.innerHTML=`<div data-prt></div><div class="pbar"><span data-pcur></span><span class="pbtns"><button type="button" data-pb="l" aria-label="往前">◀</button><button type="button" data-pb="r" aria-label="往後">▶</button><button type="button" data-pb="zoom" title="水平放大（×1→×2→×4）">${PROF.zoom>1?'×'+PROF.zoom:'×1'}</button><button type="button" data-pb="a">設起點</button><button type="button" data-pb="b">設終點</button><button type="button" data-pb="c">清除</button><button type="button" data-pb="rest">◆ 休息點</button></span></div>`;
+  readEl.innerHTML=`<div data-prt></div><div class="pbar"><span data-pcur></span><span class="pbtns"><button type="button" data-pb="l" aria-label="往前">◀</button><button type="button" data-pb="r" aria-label="往後">▶</button><button type="button" data-pb="zoom" title="水平放大（×1→×2→×4）">${PROF.zoom>1?'×'+PROF.zoom:'×1'}</button><button type="button" data-pb="a">設起點</button><button type="button" data-pb="b">設終點</button><button type="button" data-pb="c">清除</button><button type="button" data-pb="rest">◆ 休息點</button>${!virt&&T.auto&&T.auto.km&&T.auto.km.length?'<button type="button" data-pb="auto" title="依軌跡時間或 GPX 營地航點先切一版，再自己改">自動分天</button>':''}</span></div>`;
   const setCur=(i,pan)=>{i=Math.max(0,Math.min(n,i));PROF.cur=i;if(pan&&zoom>1&&(P[i][3]<vS||P[i][3]>vS+visD)){PROF.vS=P[i][3]-visD/2;renderProfile();return;}const x=X(P[i][3]);curEl.setAttribute('x1',x);curEl.setAttribute('x2',x);
     if(MAP.m&&MAP.loaded)mapCursor(P[i][0],P[i][1]);
     let w=null;for(const q of WP){if(Math.abs(P[q.i][3]-P[i][3])<0.15){w=q;break;}}const el=readEl.querySelector('[data-pcur]');if(el)el.textContent=`${P[i][3].toFixed(2)} km　${P[i][2]!=null?P[i][2]+' m':''}${w?'　'+w.n:''}`;};
@@ -3521,19 +3603,20 @@ function renderProfile(){
     if(virt||!PROF.split){setCur(i);profReveal(P[i]);return;}
     if(i<=0||i>=n)return;
     const tol=Math.max(0.3,D*0.015),near=T.cuts.find(c=>Math.abs(P[c][3]-P[i][3])<tol),nearS=(T.sc||[]).find(c=>Math.abs(P[c][3]-P[i][3])<tol);
-    const w=WP.find(w=>Math.abs(P[w.i][3]-P[i][3])<tol),at2=w?w.i:i,seg=PROF.sk==='seg';
+    const w=WP.find(w=>Math.abs(P[w.i][3]-P[i][3])<tol),cp=!w&&CP.show?cpNear().find(c=>Math.abs(P[c.i][3]-P[i][3])<tol):null,at2=w?w.i:cp?cp.i:i,seg=PROF.sk==='seg';
+    if(cp&&near==null&&nearS==null&&cp.src!=='gpx'&&cp.i<T.p.length&&!T.wps.some(x=>Math.abs(T.p[x.i][3]-T.p[cp.i][3])<0.05)){T.wps.push({n:cp.n,i:cp.i});T.wps.sort((a,b)=>a.i-b.i);CP.nk='';}
     if(near!=null){T.cuts=T.cuts.filter(c=>c!==near);toast('已取消這裡的換天');}
     else if(nearS!=null){T.sc=T.sc.filter(c=>c!==nearS);toast('已取消這裡的分段');}
     else if(seg){T.sc=(T.sc||[]).concat(at2);toast(`已在 ${P[at2][3].toFixed(1)} km${w?'（'+w.n+'）':''} 分段（同一天）`);}
-    else{T.cuts.push(at2);toast(`已在 ${P[at2][3].toFixed(1)} km${w?'（'+w.n+'）':''} 換天`);}
+    else{T.cuts.push(at2);toast(`已在 ${P[at2][3].toFixed(1)} km${w?'（'+w.n+'）':cp?'（'+cp.n+'）':''} 換天`);}
     rebuildFromTrk({renameEnds:true});});
 }
 function gpxSummary(how){
   const g=GPX,T=S.route.segs;
   const tot={km:T.reduce((a,b)=>a+b.km,0),up:T.reduce((a,b)=>a+b.up,0),down:T.reduce((a,b)=>a+b.down,0),top:Math.max(...T.map(x=>x.top))};
   $('#gpxPanel').hidden=false;
-  $('#gpxPanel').innerHTML=`<b>${ic('check')}${esc(g.title||'軌跡')}：已自動算好</b><br>全程 ${tot.km.toFixed(1)} km　爬升 ${tot.up} m　下降 ${tot.down} m　最高 ${tot.top} m　共 ${T.length} 天<span style="color:var(--mut)">（${esc(how)}${g.eleFilled?'；高度由地形資料補上':''}）</span>
-    <div style="margin-top:8px;color:var(--mut)">分天不對？最快的方法：直接點下面高度剖面圖上的位置切開。也可以${g.wps.length?'勾選每天的終點，或':''}輸入每天公里數，再按「重新分天」：</div>
+  $('#gpxPanel').innerHTML=`<b>${ic('check')}${esc(g.title||'軌跡')}：讀好了</b><br>全程 ${tot.km.toFixed(1)} km　爬升 ${tot.up} m　下降 ${tot.down} m　最高 ${tot.top} m　共 ${T.length} 天<span style="color:var(--mut)">（${esc(how)}${g.eleFilled?'；高度由地形資料補上':''}）</span>
+    <div style="margin-top:8px;color:var(--mut)">分天：點地圖或高度圖上的帳篷（營地、山屋）設「在這裡過夜」，或在高度剖面圖按「編輯分天」直接點位置切開。也可以${g.wps.length?'勾選每天的終點，或':''}輸入每天公里數，再按「重新分天」：</div>
     ${g.wps.length?`<div class="wp">${g.wps.map((w,i)=>`<label><input type="checkbox" data-wp="${i}"${T.slice(0,-1).some(x=>Math.abs(x.lat-w.lat)<1e-3&&Math.abs(x.lon-w.lon)<1e-3)||CAMPRE.test(w.name)?' checked':''}>${esc(w.name)}<span style="color:var(--mut)">（${g.pts[w.idx].d.toFixed(1)} km${isFinite(g.pts[w.idx].ele)?'，'+Math.round(g.pts[w.idx].ele)+' m':''}）</span></label>`).join('')}</div>`:''}
     <div class="wxbar" style="margin-top:4px"><input id="gpxKm" placeholder="每天公里數，例如 9, 11（最後一天自動算剩下的）"></div>
     <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="gpxGo">重新分天</button><button class="btn sm" id="gpxCancel">收起</button></div>`;
@@ -3553,7 +3636,9 @@ $('#gpxFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)retu
       try{await fillElevation(GPX.pts,m=>{$('#gpxPanel').innerHTML=esc(m);});GPX.eleFilled=true;}
       catch(err){$('#gpxPanel').innerHTML=`<span style="color:#d9bf6e">這個檔案沒有高度資料，補高度也失敗（${esc(err.message)}）；距離照算，爬升會是 0。</span>`;}
     }
-    const a=autoCuts(GPX);S.route.segs=[];buildSegs(a.cuts);gpxSummary(a.how);toast(`已算好 ${S.route.segs.length} 天路段`);
+    /* v114：不自動分天（照別人軌跡的時間切常常一天很輕、隔天爆量）；先當一天，自己點營地分；要自動切按高度圖的「自動分天」 */
+    const a=autoCuts(GPX);S.route.segs=[];buildSegs([]);if(a.cuts.length)S.route.trk.auto={km:a.cuts.map(i=>+GPX.pts[i].d.toFixed(3)),how:a.how};renderProfile();
+    gpxSummary(a.cuts.length?`先當成一天；要${a.how.replace(/^依/,'照')}，按高度圖下面的「自動分天」`:'先當成一天');toast('軌跡讀好了：點地圖或高度圖上的帳篷圖示，設定在哪裡過夜');
   };r.readAsText(f,'utf-8');});
 $('#gpxPanel').addEventListener('click',e=>{
   if(e.target.id==='gpxCancel'){$('#gpxPanel').hidden=true;return;}

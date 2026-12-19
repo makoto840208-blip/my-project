@@ -1294,6 +1294,16 @@ T('匯出 GPX：Android App 交給外殼存檔；航點與水源標記名稱帶�
   ok(/<name>D1 08:00 起登<\/name>|<name>D1 08:00 [^<]+<\/name>/.test(r.s[2]), '起點不是啟登時間 08:00');
   ok(r.toast, '沒提示存到下載資料夾');
 });
+T('Android App 選檔不限類型（gpx 在手機是 BIN 檔，限制類型會反灰）；照片照舊', async p => {
+  const r = await p.evaluate(() => { const g = document.getElementById('gpxFile'), ph = document.getElementById('mkPhoto'); const a0 = g.getAttribute('accept');
+    g.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); const keep = g.getAttribute('accept');
+    window.AndroidBridge = {}; g.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    let phA = 'none'; if (ph) { ph.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); phA = ph.getAttribute('accept'); }
+    return { a0, keep, after: g.getAttribute('accept'), phA }; });
+  ok(r.keep === r.a0 && /gpx/.test(r.a0), '瀏覽器版不該拿掉類型限制：' + JSON.stringify(r));
+  ok(r.after === null, 'App 裡匯入 GPX 還有類型限制：' + JSON.stringify(r));
+  ok(r.phA === 'none' || /image/.test(r.phA), '照片的類型限制不該拿掉：' + JSON.stringify(r));
+});
 
 // ---- 執行 ----
 (async () => {

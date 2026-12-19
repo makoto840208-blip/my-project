@@ -3,6 +3,7 @@ package tw.twgasmasker.gearplanner;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -11,6 +12,9 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
@@ -393,9 +397,41 @@ public abstract class WebActivity extends Activity {
             h.post(new Runnable() { @Override public void run() { Pins.request(WebActivity.this, id); } });
         }
 
+        /** 網頁的匯出（GPX、備份、照片）：WebView 不支援 blob 下載，改由這裡存進「下載」資料夾。回傳存放位置，失敗回空字串 */
+        @JavascriptInterface
+        public String saveFile(String name, String mime, String b64) {
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                String fn = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                /* 系統不認得的類型（如 gpx）用 octet-stream，免得被改副檔名 */
+                String mt = (mime == null || mime.isEmpty() || mime.contains("gpx")) ? "application/octet-stream" : mime;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, fn);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mt);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (u == null) return "";
+                    java.io.OutputStream o = getContentResolver().openOutputStream(u);
+                    if (o == null) return "";
+                    try { o.write(data); } finally { o.close(); }
+                    return "下載";
+                }
+                /* Android 9 以下：存在 App 自己的下載資料夾（不用權限） */
+                java.io.File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) return "";
+                dir.mkdirs();
+                java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, fn));
+                try { o.write(data); } finally { o.close(); }
+                return dir.getAbsolutePath();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
         @JavascriptInterface
         public String version() {
-            return "android-115";
+            return "android-116";
         }
     }
 }

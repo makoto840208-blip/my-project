@@ -1278,6 +1278,23 @@ T('APK 橋接：黑屏才攔截音量鍵；＋短按念休息點／今日終點�
   await navBtn(p, 'close'); await p.waitForTimeout(300); ok(await p.evaluate(() => window.__calls.filter(c => c[0] === 'keep').slice(-1)[0][1] === false), '關導航沒放開螢幕常亮');
 });
 
+// ======== v115：App 匯出存進下載資料夾、GPX 航點帶預計時間、水源標記 ========
+T('匯出 GPX：Android App 交給外殼存檔；航點與水源標記名稱帶預計時間', async p => {
+  await loadGpx(p);
+  await p.evaluate(() => { const G = window.__gp; const g = G.S.route.segs[0]; g.t0 = '08:00'; G.fn('rerenderAll')();
+    const P = G.MAP.P, q = P[Math.floor(P.length * 0.5)]; G.S.marks = [{ id: 'w1', type: 'water', lat: q[0], lon: q[1], ele: q[2], t: Date.now(), note: '' }];
+    window.__saved = []; window.AndroidBridge = { saveFile: (n, m, b) => { window.__saved.push([n, m, decodeURIComponent(escape(atob(b)))]); return '下載'; } }; });
+  await p.waitForTimeout(300);
+  await p.evaluate(() => document.getElementById('mapGpx').click());
+  await p.waitForFunction(() => window.__saved.length > 0, null, { timeout: 5000 });
+  const r = await p.evaluate(() => ({ s: window.__saved[0], toast: document.body.innerText.includes('已存到「下載」') }));
+  ok(/\.gpx$/.test(r.s[0]), '檔名不對：' + r.s[0]);
+  ok(/<name>D\d+ \d\d:\d\d [^<]+<\/name>/.test(r.s[2]), '航點名稱沒帶預計時間：' + r.s[2].slice(0, 600));
+  ok(/<name>D\d+ \d\d:\d\d 水源/.test(r.s[2]) && /Drinking Water/.test(r.s[2]), '水源標記沒匯出或沒帶時間');
+  ok(/<name>D1 08:00 起登<\/name>|<name>D1 08:00 [^<]+<\/name>/.test(r.s[2]), '起點不是啟登時間 08:00');
+  ok(r.toast, '沒提示存到下載資料夾');
+});
+
 // ---- 執行 ----
 (async () => {
   if (!fs.existsSync(path.join(PUB, 'index.html'))) { console.log('沒有 public/index.html，先跑 python3 tools/build.py t'); process.exit(2); }

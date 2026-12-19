@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v114 在 main＝線上（2026-12-18 git 部署：營地山屋）**；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
+- 目前版本：**v115（2026-12-20：App 匯出存檔、GPX 航點預計時間）**；v114 營地山屋 git 部署；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -38,7 +38,7 @@
 
 ## Android 外殼（v107，`android/`）
 - 目的：音量鍵觸發語音（網頁收不到音量鍵）。**不是 TWA／PWA**：是自己的 WebView App（`tw.twgasmasker.gearplanner`），載入線上版 `https://square-mode-1f4a.makoto840208.workers.dev/`，所以網站更新 App 會跟著更新；兩個桌面圖示：「負重規劃」（`MainActivity`→index.html）、「導航」（`NavActivity`→nav.html，同一份資料）。
-- **資料不跟 Chrome 的 PWA 共用**（WebView 有自己的儲存空間）：第一次要用「同步碼」或「備份／還原」把規劃搬過來。GPX 匯出（blob 下載）WebView 目前**不支援**；要匯出請用 Chrome 版。定位、相機（掃 QR）、選檔（匯入 GPX）、tel: 撥號（SOS）都有處理。
+- **資料不跟 Chrome 的 PWA 共用**（WebView 有自己的儲存空間）：第一次要用「同步碼」或「備份／還原」把規劃搬過來。GPX／備份等匯出：WebView 不支援 blob 下載，**APK 116 起**外殼有 `AndroidBridge.saveFile(name,mime,base64)`（存進系統「下載」資料夾，MediaStore；Android 9 以下存 App 自己的下載資料夾），網頁 `download()` 偵測到就改走它（回傳位置字串，toast「已存到「下載」」）；舊 APK 沒有 saveFile 仍會靜靜失敗。定位、相機（掃 QR）、選檔（匯入 GPX）、tel: 撥號（SOS）都有處理。
 - 音量鍵：只有網頁呼叫 `AndroidBridge.volCapture(true)`（黑屏中）才攔截，其他時候照常調音量；＋短按→`window.__vol('up','short')`（念休息點／今日終點）、＋長按 650 ms→`('up','long')`（方位與位置）、＋－同按 3 秒→`('both','sos')`（`sosOpen`）、－鍵先空著（只攔下不調音量）。`keepOn(true/false)`：導航中螢幕常亮＋沉浸式。
 - 編譯：**雲端沙箱連不到 Google／Maven／Gradle（403 政策拒絕），所以不能在這裡編 APK**。改用 `.github/workflows/android-apk.yml`（GitHub Actions，JDK 17＋Gradle 8.7＋AGP 8.5.2，GitHub 的 ubuntu 機器內建 Android SDK）：Actions 頁面手動執行 `android-apk`（或推 `android/**` 自動跑），成功後 APK 在 Releases 的 `apk-latest`（公開，手機直接下載安裝）。2026-12-01 起簽章金鑰（EC P-256，PKCS12，密碼 gearplanner，alias gp，SHA-256 開頭 B0:53:B8:35）永久存在 repo Secret `APK_KEYSTORE_B64`（使用者自己在 GitHub 網頁貼上；這個環境的 gh 不能讀寫 Secret、也不能用 Actions API／手動觸發，只能靠 push `android/**` 或 workflow 檔觸發，觸發分支是 main）；沒設 Secret 編譯會直接失敗。11/02 第一次編成功過（舊的臨時金鑰已被快取清掉，裝過舊版要先移除）。
 - 網頁端：`andCall()`、`window.__vol`（app.html，`bkSpeak` 附近）；測試只驗網頁這端（假的 `AndroidBridge`）。
@@ -73,6 +73,10 @@
 - **過夜**：點帳篷 → 彈出名稱、來源、路線第幾 km、離路線多遠，「在這裡過夜的話：第 N 天 X km ↑ ↓ 約 h／隔天到下個換天點…」（`cpDayInfo`，用 `nbCum`/`nbLegH`），按「在這裡過夜／取消」＝`cpNight` 加／拿掉 `T.cuts`（OSM／自己加的會補一個同名 `T.wps` 讓路段名字是營地名；`cpNear` 會跳過跟營地同名的這種航點免得重複）。高度圖「編輯分天」點到帳篷附近也會吸到營地。
 - **高度圖每天量**：D 標籤下小字「距離k ↑爬升 時數」（`.pday`，寬度夠才顯示）。
 - **不自動分天**（使用者：照別人軌跡時間切會一天很弱、隔天爆量；「留著，我要開再開」）：匯入 GPX 先當一天，`autoCuts` 結果存 `T.auto={km,how}`，高度圖按鈕 `[data-pb=auto]`「自動分天」才套用（toastAct 可復原）。
+
+## v115（2026-12-20）匯出 GPX 航點帶預計時間（使用者排南一段回報時間表）
+- `etaAt(i)`：軌跡點 i 在哪個路段（`g.ai..g.ci`），用 `SEGT` 出發／到達＋`nbLegH` 坡度加權內插；`etaTxt()`＝「D2 06:10」（跨日取 mod 1440）。路段沒有啟登時間（`t0`）就沒有時間。
+- 匯出的 GPX：航點、D 營地名稱前面加「D2 06:10 」、`<desc>` 寫「預計 … 到」；路線第 0 點沒有航點時補「起登」。`marksGpx(true)`：標記（水源等）離路線 0.5 km 內也加時間（`etaNear`）；記錄軌跡的 `recGpx` 不加。
 
 ## 設計原則（使用者明確要求過）
 - 全 App 低飽和、軍事風；圖示一律單色線條 SVG（`ic('name')`、`ICO2`），**不用彩色 emoji、不用白色**；SOS／偏航警告才用醒目紅。

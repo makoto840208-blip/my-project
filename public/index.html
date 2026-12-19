@@ -959,7 +959,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
 <script>
 (function(){
 'use strict';
-const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v114';
+const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v115';
 const PAGE='plan'; /* build 產 nav.html 時換成 'nav'：同一份程式、同一份資料，導航是獨立頁面 */
 /* 線上版：規劃頁的導航／畫路線／編輯按鈕改成跳到 nav.html；本機 file:// 與 ?gptest（舊測試）維持同頁，?gptest&split 才走分家流程 */
 const NAVSEP=PAGE==='plan'&&location.protocol!=='file:'&&(!/[?&]gptest/.test(location.search)||/[?&]split/.test(location.search));
@@ -3109,7 +3109,7 @@ function markOpen(){const g=GPS.last,fresh=g&&Date.now()-g.t<60000,c=MAP.m.getCe
     S.marks=(S.marks||[]).concat([{id,lat:+pos.lat.toFixed(6),lon:+pos.lon.toFixed(6),ele:pos.ele!=null?Math.round(pos.ele):null,t:Date.now(),type:ty,note:$('#mkNote').value.trim().slice(0,120),photo}]);
     setDirty(true);m.remove();marksRender();toast(`已標記：${MK_T[ty][1]}`);});
   m.querySelector('#mkPhoto').addEventListener('change',e=>{file=e.target.files[0]||null;m.querySelector('#mkPh').textContent=file?'已選 1 張':'';});}
-function marksGpx(){return (S.marks||[]).map(w=>{const t=MK_T[w.type]||MK_T.other;return `<wpt lat="${w.lat}" lon="${w.lon}">${w.ele!=null?`<ele>${w.ele}</ele>`:''}<time>${new Date(w.t).toISOString()}</time><name>${esc(t[1]+(w.note?'：'+w.note:''))}</name>${w.note?`<desc>${esc(w.note)}</desc>`:''}<type>${t[1]}</type><sym>${{water:'Drinking Water',fork:'Crossing',danger:'Danger Area',camp:'Campground',view:'Scenic Area',other:'Flag, Blue'}[w.type]||'Flag, Blue'}</sym>${w.photo?`<link href="${w.id}.jpg"><text>照片</text></link>`:''}</wpt>`;}).join('');}
+function marksGpx(eta){return (S.marks||[]).map(w=>{const t=MK_T[w.type]||MK_T.other,et=eta?etaTxt(etaNear(w.lat,w.lon)):'',ds=[w.note,et?'預計 '+et+' 到':''].filter(Boolean).join('；');return `<wpt lat="${w.lat}" lon="${w.lon}">${w.ele!=null?`<ele>${w.ele}</ele>`:''}<time>${new Date(w.t).toISOString()}</time><name>${esc((et?et+' ':'')+t[1]+(w.note?'：'+w.note:''))}</name>${ds?`<desc>${esc(ds)}</desc>`:''}<type>${t[1]}</type><sym>${{water:'Drinking Water',fork:'Crossing',danger:'Danger Area',camp:'Campground',view:'Scenic Area',other:'Flag, Blue'}[w.type]||'Flag, Blue'}</sym>${w.photo?`<link href="${w.id}.jpg"><text>照片</text></link>`:''}</wpt>`;}).join('');}
 async function marksPhotos(){const out=[];for(const [k,w] of (S.marks||[]).entries()){if(!w.photo)continue;const b=await pGet(w.photo);if(b)out.push(new File([b],`${w.id}.jpg`,{type:'image/jpeg'}));}return out;}
 // ===== 報案座標＋求救 =====
 function tm2(lat,lon){const a=6378137,f=1/298.257222101,k0=0.9999,e2=f*(2-f),ep2=e2/(1-e2),r=Math.PI/180,ph=lat*r,dl=(lon-121)*r;
@@ -3189,16 +3189,23 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-safe
   toast(on?'已回報平安，隊友和留守人會看到':'已取消');roomFetch();});
 
 // --- 匯出 GPX ---
+/* 軌跡第 i 點的預計抵達：找它所在的路段，用路段出發／到達時間依坡度加權（nbLegH）內插 */
+function etaAt(i){const P=MAP.P;if(!P||i==null)return null;nbCum(P);for(const g of (S.route.segs||[])){if(g.ai==null||g.ci==null||i<g.ai||i>g.ci)continue;const t=SEGT.get(g.id);if(!t||t.st==null||t.en==null)return null;
+  const tot=nbLegH(P,g.ai,g.ci),pt=nbLegH(P,g.ai,i);return {day:g.day,m:t.st+(tot>0?(t.en-t.st)*pt/tot:(i>=g.ci?t.en-t.st:0))};}return null;}
+function etaTxt(e){if(!e)return '';const m=((Math.round(e.m)%1440)+1440)%1440;return `D${e.day} ${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
+/* 標記（水源等）離路線 0.5 km 內才算預計時間 */
+function etaNear(lat,lon){const P=MAP.P;if(!P)return null;let b=-1,bd=1e18;const k=Math.cos(lat*Math.PI/180);for(let i=0;i<P.length;i++){const dy=P[i][0]-lat,dx=(P[i][1]-lon)*k,d=dx*dx+dy*dy;if(d<bd){bd=d;b=i;}}return Math.sqrt(bd)*111.2<=0.5?etaAt(b):null;}
 $('#mapGpx').addEventListener('click',async()=>{const P=MAP.P;if(!P){toast('還沒有路線');return;}const x=v=>esc(v);
   const nm=S.route.name||'登山路線',idx=MAP.idx||[];const wp=[];const seen=new Set();
-  (MAP.WP||[]).forEach(w=>{if(seen.has(w.n)||!P[w.i])return;seen.add(w.n);wp.push([P[w.i],w.n]);});
-  idx.slice(1,-1).forEach((i,k)=>wp.push([P[i],`D${k+1} 營地`]));
+  (MAP.WP||[]).forEach(w=>{if(seen.has(w.n)||!P[w.i])return;seen.add(w.n);wp.push([P[w.i],w.n,etaAt(w.i)]);});
+  idx.slice(1,-1).forEach((i,k)=>wp.push([P[i],`D${k+1} 營地`,etaAt(i)]));
+  if(P.length&&!(MAP.WP||[]).some(w=>w.i===0)){const e=etaAt(0);if(e)wp.unshift([P[0],'起登',e]);}
   const pts=a=>a.map(q=>`<trkpt lat="${q[0]}" lon="${q[1]}">${q[2]!=null?`<ele>${q[2]}</ele>`:''}</trkpt>`).join('');
   const segs=idx.slice(0,-1).map((a,k)=>`<trk><name>${x(nm)} D${k+1}</name><trkseg>${pts(P.slice(a,idx[k+1]+1))}</trkseg></trk>`).join('');
-  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="登山負重規劃師" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${x(nm)}</name></metadata>${wp.map(([q,n])=>`<wpt lat="${q[0]}" lon="${q[1]}">${q[2]!=null?`<ele>${q[2]}</ele>`:''}<name>${x(n)}</name></wpt>`).join('')}${marksGpx()}${segs}</gpx>`;
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="登山負重規劃師" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${x(nm)}</name></metadata>${wp.map(([q,n,e])=>{const t=etaTxt(e);return `<wpt lat="${q[0]}" lon="${q[1]}">${q[2]!=null?`<ele>${q[2]}</ele>`:''}<name>${x(t?t+' '+n:n)}</name>${t?`<desc>${x('預計 '+t+' 到')}</desc>`:''}</wpt>`;}).join('')}${marksGpx(true)}${segs}</gpx>`;
   const fn=`${nm.replace(/[\\/:*?"<>|]/g,'_')}.gpx`,ph=await marksPhotos();
   try{const f=new File([g],fn,{type:'application/gpx+xml'}),fs=[f,...ph];if(navigator.canShare&&navigator.canShare({files:fs})){await navigator.share({files:fs,title:fn});return;}}catch(e){if(e&&e.name==='AbortError')return;}
-  download(g,fn,'application/gpx+xml');ph.forEach((f,i)=>setTimeout(()=>download(f,f.name,'image/jpeg'),400*(i+1)));toast('已下載 '+fn+(ph.length?`＋${ph.length} 張標記照片`:'')+'，可以匯入其他地圖 App');});
+  const and=download(g,fn,'application/gpx+xml');ph.forEach((f,i)=>setTimeout(()=>download(f,f.name,'image/jpeg'),400*(i+1)));if(!and)toast('已下載 '+fn+(ph.length?`＋${ph.length} 張標記照片`:'')+'，可以匯入其他地圖 App');});
 // --- 離線地圖 ---
 // 3D 遠景地形：路線外推約 20 km、縮放 10～12 級（3D 傾斜看遠方用）
 function demWide(P){let s=90,w=180,n=-90,e=-180;for(const q of P){if(q[0]<s)s=q[0];if(q[0]>n)n=q[0];if(q[1]<w)w=q[1];if(q[1]>e)e=q[1];}const pd=0.18;s-=pd;n+=pd;w-=pd;e+=pd;
@@ -5010,7 +5017,10 @@ function diagnose(){
 }
 
 /* ---------- save / reset / csv / print ---------- */
-function download(content,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+function download(content,name,type){const B=window.AndroidBridge;
+  /* Android App（WebView）不支援 blob 下載：交給外殼存進「下載」資料夾 */
+  if(B&&B.saveFile){const bl=content instanceof Blob?content:new Blob([content],{type});const r=new FileReader();r.onload=()=>{let w='';try{w=B.saveFile(name,type||'application/octet-stream',String(r.result).split(',')[1]||'')||'';}catch(e){}toast(w?'已存到「'+w+'」：'+name:'存檔失敗：'+name);};r.readAsDataURL(bl);return true;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}`;}
 $('#bSave').addEventListener('click',()=>{clearTimeout(saveT);if(savePlan()){dirty=false;$('#state').textContent='已儲存';$('#state').classList.remove('dirty');toast('已儲存（修改也會自動儲存）');}});
 $('#bReset').addEventListener('click',()=>{

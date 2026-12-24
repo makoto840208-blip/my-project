@@ -687,7 +687,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
         <div class="gradebar" id="gradeBar"></div><div class="wxbar" style="margin:0 0 6px"><label class="f" style="flex-direction:row;align-items:center;gap:6px;color:var(--txt)">我的上河倍數 ×<input type="number" id="myMul" min="0.3" max="3" step="0.05" inputmode="decimal" placeholder="自動" style="width:90px"></label><span style="font-size:12px;color:var(--mut)">熟悉上河圖的人才填：1.0＝照上河時間走、0.8＝快 20%；空白＝不用上河（沒紀錄用通用時間，有紀錄照你的速度）</span></div>
         <div id="paceHint" style="font-size:12px;color:var(--mut);margin:-2px 0 8px"></div>
         <div id="segList"></div>
-        <div class="btnrow"><button class="btn" id="addSeg">＋新增路段</button><button class="btn pri" id="bTxt">貼上計畫書文字</button><button class="btn" id="bExpTxt">匯出計畫文字</button><button class="btn pri" id="bGpx">匯入 GPX／KML</button><button class="btn" id="bDraw"><svg class="ic2" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>在地圖上畫路線</button><button class="btn" id="bQrShare" type="button"><svg class="ic2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.5M14 20h.5M17.5 17.5h3v3"/></svg>路線 QR（給隊友掃）</button><button class="btn" id="bQrScan" type="button" hidden><svg class="ic2" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 12h10"/></svg>掃隊友的路線 QR</button><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" hidden><button class="btn" id="bRPrompt">複製路線查詢提示詞</button><button class="btn" id="bRImpShow">匯入路線</button></div>
+        <div class="btnrow"><button class="btn" id="addSeg">＋新增路段</button><button class="btn pri" id="bTxt">貼上計畫書文字</button><button class="btn" id="bExpTxt">匯出計畫文字</button><button class="btn pri" id="bGpx">匯入 GPX／KML</button><button class="btn warn" id="bTrkDel" type="button" hidden>刪除這條路線</button><button class="btn" id="bDraw"><svg class="ic2" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>在地圖上畫路線</button><button class="btn" id="bQrShare" type="button"><svg class="ic2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.5M14 20h.5M17.5 17.5h3v3"/></svg>路線 QR（給隊友掃）</button><button class="btn" id="bQrScan" type="button" hidden><svg class="ic2" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M7 12h10"/></svg>掃隊友的路線 QR</button><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" hidden><button class="btn" id="bRPrompt">複製路線查詢提示詞</button><button class="btn" id="bRImpShow">匯入路線</button></div>
         <div id="rImp" hidden style="margin-top:8px"><textarea id="rImpTxt" placeholder="貼上 Gemini 回傳的路線 JSON"></textarea><div class="btnrow"><button class="btn pri" id="bRImp">匯入（會取代目前路段）</button></div><div id="rImpMsg" style="font-size:13px;margin-top:6px"></div></div>
         <div id="txtPanel" hidden>
           <div style="font-size:13px;color:#bdb8a7;margin-bottom:6px">把登山計畫書的行程直接貼進來（從 Word、LINE、網頁複製都可以）。會自動抓：每天的起訖點、海拔、公里、時間、爬升下降、營地水源、訊號、路況、撤退點、日期、人數、留守人。</div>
@@ -959,7 +959,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
 <script>
 (function(){
 'use strict';
-const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v116';
+const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v117';
 const PAGE='nav'; /* build 產 nav.html 時換成 'nav'：同一份程式、同一份資料，導航是獨立頁面 */
 /* 線上版：規劃頁的導航／畫路線／編輯按鈕改成跳到 nav.html；本機 file:// 與 ?gptest（舊測試）維持同頁，?gptest&split 才走分家流程 */
 const NAVSEP=PAGE==='plan'&&location.protocol!=='file:'&&(!/[?&]gptest/.test(location.search)||/[?&]split/.test(location.search));
@@ -3373,8 +3373,11 @@ function edDel(k){return edDo(async()=>{const T=S.route.trk,P=T.p,c=ED.ctl,n=P.l
   ED.sel=null;});}
 function edReseg(k){return edDo(async()=>{const T=S.route.trk,P=T.p,c=ED.ctl,a=await edLeg(P[c[k]],P[c[k+1]],ED.snap);undoPush();edReplace(c[k],c[k+1],a.pts,[0,a.pts.length-1]);ED.selSeg=null;ED.msg=(a.how==='fallback'?'找不到步道，先用直線。':'')+'這段：'+edStatTxt(edStats(a.pts));});}
 /* 清除整條路線（編輯、畫路線、路線總覽共用）：不跳確認，給「復原」 */
+/* 清掉路線留在畫面上的東西：線、營地帳篷、匯入面板（不然「重新分天」會把舊軌跡叫回來）、檔名帶進來的路線名稱 */
+function routeWipe(){const t=GPX&&GPX.title;if(t&&S.route.name===t)S.route.name='';GPX=null;const gp=$('#gpxPanel');if(gp){gp.hidden=true;gp.innerHTML='';}
+  MAP.P=null;MAP.idx=null;MAP.key=null;PROF.key=null;PROF.a=PROF.b=null;try{mapClearRoute();mapSrc('sel',EMPTY);mapSrc('selpt',EMPTY);}catch(e){}CP.nk='';try{cpRender();}catch(e){}}
 function routeClear(){if(S.room&&RM.isOwner===false){toast('路線由管理員規劃，你不能改');return false;}if(!S.route.trk){toast('目前沒有路線');return false;}
-  undoPush();S.route.trk=null;S.route.segs=S.route.segs.filter(g=>!g.tk&&!g.ret);try{mapClearRoute();}catch(e){}fillRoute();syncReturn();renderSegs();renderProfile();setDirty(true);compute();toastAct('已清除整條路線','復原',()=>{undoDo();});return true;}
+  undoPush();const tt=S.route.trk.title;S.route.trk=null;if(tt&&S.route.name===tt)S.route.name='';S.route.segs=S.route.segs.filter(g=>!g.tk&&!g.ret);routeWipe();fillRoute();syncReturn();renderSegs();renderProfile();setDirty(true);compute();toastAct('已清除整條路線','復原',()=>{undoDo();});return true;}
 function edClear(){if(!S.route.trk)return;edOn(false);routeClear();}
 function edClick(e){const sn=e.target.closest('[data-esnap]');if(sn){ED.snap=sn.dataset.esnap==='1';if(ED.snap&&!navigator.onLine)ED.msg='現在沒有網路，沿步道會自動改用直線。';edBar();return;}
   const b=e.target.closest('[data-ed]');if(!b||ED.busy)return;const a=b.dataset.ed;
@@ -3477,10 +3480,10 @@ function editUI(){const nb=document.querySelector('#navMode .navbtns');if(!nb)re
 const TRIM={on:false,a:null,b:null,side:'all'};
 // 路線修改的復原：最多 20 步，只放記憶體（太大不存）；T.undo 只留最後一步給舊流程相容。清除整條路線也能復原
 const UNDO=[];
-function undoPush(){const T=S.route.trk;const u=T?JSON.stringify({p:T.p,wps:T.wps,cuts:T.cuts,sc:T.sc||[],mode:S.route.mode,src:T.src,title:T.title||''}):JSON.stringify({none:true,mode:S.route.mode,segs:S.route.segs});UNDO.push(u);if(UNDO.length>20)UNDO.shift();if(T)T.undo=u;}
+function undoPush(){const T=S.route.trk;const u=T?JSON.stringify({p:T.p,wps:T.wps,cuts:T.cuts,sc:T.sc||[],mode:S.route.mode,src:T.src,title:T.title||'',name:S.route.name||''}):JSON.stringify({none:true,mode:S.route.mode,segs:S.route.segs});UNDO.push(u);if(UNDO.length>20)UNDO.shift();if(T)T.undo=u;}
 function undoDo(){let T=S.route.trk;const raw=UNDO.length?UNDO.pop():(T&&T.undo);if(!raw)return false;const u=JSON.parse(raw);
   if(u.none){S.route.trk=null;S.route.mode=u.mode;if(Array.isArray(u.segs))S.route.segs=u.segs;try{mapClearRoute();}catch(e){}fillRoute();syncReturn();renderSegs();renderProfile();setDirty(true);compute();}
-  else{if(!T)T=S.route.trk={p:[],wps:[],cuts:[],src:u.src||'draw',title:u.title||''};T.p=u.p;T.wps=u.wps;T.cuts=u.cuts;T.sc=u.sc||[];S.route.mode=u.mode;fillRoute();rebuildFromTrk({renameEnds:true});}
+  else{if(!T)T=S.route.trk={p:[],wps:[],cuts:[],src:u.src||'draw',title:u.title||''};T.p=u.p;T.wps=u.wps;T.cuts=u.cuts;T.sc=u.sc||[];S.route.mode=u.mode;if(!S.route.name&&u.name)S.route.name=u.name;fillRoute();rebuildFromTrk({renameEnds:true});}
   T=S.route.trk;if(T){if(UNDO.length)T.undo=UNDO[UNDO.length-1];else delete T.undo;}try{if(ED.on){ED.ctl=edCtl();ED.sel=ED.selSeg=null;edRender();edBar();}}catch(e){}return true;}
 function trimBar(){const bar=NAV.on?$('#navEdit'):$('#trimBar');$('#trimBar').hidden=NAV.on||!TRIM.on;if(NAV.on&&!DRAW.on)$('#navEdit').hidden=!TRIM.on;
   try{editUI();}catch(e){}const T=S.route.trk;if(!TRIM.on||!T)return;const P=trkFull(T);
@@ -3532,6 +3535,7 @@ function profMe(){const el=document.getElementById('profMe'),F=PROF.fn;if(!el||!
 function profReveal(q){const m=MAP.m;if(!m||!MAP.loaded||!q)return;try{if(typeof FOL!=='undefined'&&FOL.on)return;const pt=m.project([q[1],q[0]]),c=m.getContainer(),pd=m.getPadding?m.getPadding():{top:0,bottom:0,left:0,right:0},mg=30;
   if(pt.x<pd.left+mg||pt.x>c.clientWidth-pd.right-mg||pt.y<pd.top+mg||pt.y>c.clientHeight-pd.bottom-mg)m.easeTo({center:[q[1],q[0]],duration:350});}catch(e){}}
 function renderProfile(){
+  $('#bTrkDel').hidden=!S.route.trk;
   let T=S.route.trk;const virt=!T;if(!T)T=virtualTrk();$('#profWrap').hidden=!T;if(!T){if(NAV.on)$('#prof').innerHTML='<div style="color:#aaa;font-size:13px;padding:10px">還沒有路線。到選單按「畫路線」在地圖上畫。</div>';return;}
   if(!virt&&!S.route.segs.some(g=>g.tk))S.route.segs.filter(g=>!g.ret).slice(0,T.cuts.length+(T.sc||[]).length+1).forEach(g=>g.tk=true);
   const pbx=$('#prof'),H=170,W=(NAV.on||document.body.classList.contains('redit'))&&pbx.clientWidth&&pbx.clientHeight?Math.max(320,Math.round(H*pbx.clientWidth/Math.max(60,pbx.clientHeight))):600;
@@ -3631,9 +3635,9 @@ function gpxSummary(how){
     <div style="margin-top:8px;color:var(--mut)">分天：點地圖或高度圖上的帳篷（營地、山屋）設「在這裡過夜」，或在高度剖面圖按「編輯分天」直接點位置切開。也可以${g.wps.length?'勾選每天的終點，或':''}輸入每天公里數，再按「重新分天」：</div>
     ${g.wps.length?`<div class="wp">${g.wps.map((w,i)=>`<label><input type="checkbox" data-wp="${i}"${T.slice(0,-1).some(x=>Math.abs(x.lat-w.lat)<1e-3&&Math.abs(x.lon-w.lon)<1e-3)||CAMPRE.test(w.name)?' checked':''}>${esc(w.name)}<span style="color:var(--mut)">（${g.pts[w.idx].d.toFixed(1)} km${isFinite(g.pts[w.idx].ele)?'，'+Math.round(g.pts[w.idx].ele)+' m':''}）</span></label>`).join('')}</div>`:''}
     <div class="wxbar" style="margin-top:4px"><input id="gpxKm" placeholder="每天公里數，例如 9, 11（最後一天自動算剩下的）"></div>
-    <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="gpxGo">重新分天</button><button class="btn sm" id="gpxCancel">收起</button></div>`;
+    <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="gpxGo">重新分天</button><button class="btn sm" id="gpxCancel">收起</button><button class="btn sm warn" id="gpxDel">刪除這條路線</button></div>`;
 }
-$('#bGpx').addEventListener('click',()=>$('#gpxFile').click());
+$('#bGpx').addEventListener('click',()=>$('#gpxFile').click());$('#bTrkDel').addEventListener('click',()=>routeClear());
 /* 規劃畫面的路線 QR：顯示網頁手機都有；掃描要鏡頭，只在觸控裝置（手機／平板）顯示 */
 $('#bQrShare').addEventListener('click',()=>qrShare());$('#bQrScan').addEventListener('click',()=>qrScan());
 $('#bQrScan').hidden=!(matchMedia('(pointer:coarse)').matches&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
@@ -3653,7 +3657,7 @@ $('#gpxFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)retu
     gpxSummary(a.cuts.length?`先當成一天；要${a.how.replace(/^依/,'照')}，按高度圖下面的「自動分天」`:'先當成一天');toast('軌跡讀好了：點地圖或高度圖上的帳篷圖示，設定在哪裡過夜');
   };r.readAsText(f,'utf-8');});
 $('#gpxPanel').addEventListener('click',e=>{
-  if(e.target.id==='gpxCancel'){$('#gpxPanel').hidden=true;return;}
+  if(e.target.id==='gpxCancel'){$('#gpxPanel').hidden=true;return;}if(e.target.id==='gpxDel'){routeClear();return;}
   if(e.target.id!=='gpxGo'||!GPX)return;
   const g=GPX,n=g.pts.length-1;let cuts=[];
   const kmTxt=($('#gpxKm').value||'').trim();

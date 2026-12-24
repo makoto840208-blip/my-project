@@ -608,6 +608,18 @@ T('清除整條：路線總覽和畫路線都有，按了直接清、可復原',
   r = await p.evaluate(() => ({ trk: !!window.__gp.S.route.trk, draw: window.__gp.fn('DRAW').on }));
   ok(!r.trk && r.draw, '畫路線清除後應該還在畫路線模式 ' + JSON.stringify(r));
 });
+T('刪除匯入的 GPX：按鈕在匯入旁邊，帳篷／面板／名稱都清掉，重開不會回來，可復原', async p => {
+  const st = () => p.evaluate(() => { const G = window.__gp, v = s => { const e = document.querySelector(s); return !!e && !e.hidden && e.offsetParent !== null; }; return { trk: !!G.S.route.trk, segs: G.S.route.segs.length, P: !!G.MAP.P, name: G.S.route.name || '', tents: document.querySelectorAll('.mk-cp').length, panel: v('#gpxPanel'), del: v('#bTrkDel') }; });
+  ok(!(await st()).del, '沒有路線時不該有刪除鈕');
+  await loadGpx(p); await p.waitForTimeout(800); const a = await st(); ok(a.trk && a.del && a.panel && a.tents > 0, '匯入後狀態不對 ' + JSON.stringify(a));
+  await p.click('#bTrkDel'); await p.waitForTimeout(800); let r = await st();
+  ok(!r.trk && !r.segs && !r.P && !r.name && !r.tents && !r.panel && !r.del, '刪除後還有殘留 ' + JSON.stringify(r));
+  await p.click('#toast button'); await p.waitForTimeout(1200); r = await st(); ok(r.trk && r.P && r.name === a.name && r.tents === a.tents, '復原沒救回來 ' + JSON.stringify(r));
+  await p.click('#bTrkDel'); await p.waitForTimeout(1500);
+  await p.reload(); await p.waitForFunction(() => document.getElementById('state') && document.getElementById('state').textContent === '已載入', null, { timeout: 20000 }); await p.waitForTimeout(800);
+  r = await st(); ok(!r.trk && !r.segs && !r.tents && !r.del, '重開後路線又回來 ' + JSON.stringify(r));
+  await loadGpx(p); await p.waitForTimeout(500); await p.click('#gpxDel'); await p.waitForTimeout(600); r = await st(); ok(!r.trk && !r.tents && !r.panel, '匯入面板的刪除無效 ' + JSON.stringify(r));
+});
 T('收起路線：只看裝備＋儀表板、頂端有摘要、會記住', async p => {
   await loadGpx(p); await p.evaluate(() => { const i = document.querySelector('[data-r=name]'); i.value = '東都南崗山'; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.click('#routeHide'); await p.waitForTimeout(300); await shot(p, 'off');

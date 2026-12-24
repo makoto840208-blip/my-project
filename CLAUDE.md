@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v116 在 main＝線上（2026-12-20 git 部署：App 選檔不限類型）**；v115 App 匯出存檔、GPX 航點預計時間；v114 營地山屋 git 部署；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
+- 目前版本：**v117（刪除路線修正）**；v116 在 main＝線上（2026-12-20 git 部署：App 選檔不限類型）；v115 App 匯出存檔、GPX 航點預計時間；v114 營地山屋 git 部署；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -77,6 +77,7 @@
 ## v115（2026-12-20）匯出 GPX 航點帶預計時間（使用者排南一段回報時間表）
 - `etaAt(i)`：軌跡點 i 在哪個路段（`g.ai..g.ci`），用 `SEGT` 出發／到達＋`nbLegH` 坡度加權內插；`etaTxt()`＝「D2 06:10」（跨日取 mod 1440）。路段沒有啟登時間（`t0`）就沒有時間。
 - 匯出的 GPX：航點、D 營地名稱前面加「D2 06:10 」、`<desc>` 寫「預計 … 到」；路線第 0 點沒有航點時補「起登」。`marksGpx(true)`：標記（水源等）離路線 0.5 km 內也加時間（`etaNear`）；記錄軌跡的 `recGpx` 不加。
+- v117：刪除路線清乾淨。`routeWipe()`（`routeClear` 呼叫）清線、營地帳篷、匯入面板（`GPX=null`）、跟軌跡同名的路線名稱；復原會救回名稱。「匯入 GPX」旁 `#bTrkDel`、匯入面板 `#gpxDel`「刪除這條路線」，有路線才顯示。
 - v116：App（有 `AndroidBridge`）裡點任何 `input[type=file]`（照片除外）時先拿掉 `accept`（`andCall` 下面的 capture click 監聽）：Android 不認得 gpx／csv／tcx，限制類型會讓檔案反灰；saveFile 存的 gpx 也是 BIN（octet-stream）。瀏覽器版不變。
 
 ## 設計原則（使用者明確要求過）

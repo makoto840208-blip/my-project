@@ -618,6 +618,8 @@ T('刪除匯入的 GPX：按鈕在匯入旁邊，帳篷／面板／名稱都清�
   await p.click('#bTrkDel'); await p.waitForTimeout(1500);
   await p.reload(); await p.waitForFunction(() => document.getElementById('state') && document.getElementById('state').textContent === '已載入', null, { timeout: 20000 }); await p.waitForTimeout(800);
   r = await st(); ok(!r.trk && !r.segs && !r.tents && !r.del, '重開後路線又回來 ' + JSON.stringify(r));
+  await loadGpx(p); await p.waitForTimeout(500); ok(await p.evaluate(() => { const a = document.getElementById('mapGpx').getBoundingClientRect(), b = document.getElementById('mapTrkDel').getBoundingClientRect(); return b.width > 60 && Math.abs(b.top - a.top) < 160; }), '地圖下面沒有刪除鈕');
+  await shot(p, 'del'); await p.click('#mapTrkDel'); await p.waitForTimeout(600); r = await st(); ok(!r.trk && !r.tents && !r.panel && await p.evaluate(() => document.getElementById('mapTrkDel').hidden), '地圖下面的刪除無效 ' + JSON.stringify(r));
   await loadGpx(p); await p.waitForTimeout(500); await p.click('#gpxDel'); await p.waitForTimeout(600); r = await st(); ok(!r.trk && !r.tents && !r.panel, '匯入面板的刪除無效 ' + JSON.stringify(r));
 });
 T('收起路線：只看裝備＋儀表板、頂端有摘要、會記住', async p => {

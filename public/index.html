@@ -959,7 +959,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
 <script>
 (function(){
 'use strict';
-const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v118';
+const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v119';
 const PAGE='plan'; /* build 產 nav.html 時換成 'nav'：同一份程式、同一份資料，導航是獨立頁面 */
 /* 線上版：規劃頁的導航／畫路線／編輯按鈕改成跳到 nav.html；本機 file:// 與 ?gptest（舊測試）維持同頁，?gptest&split 才走分家流程 */
 const NAVSEP=PAGE==='plan'&&location.protocol!=='file:'&&(!/[?&]gptest/.test(location.search)||/[?&]split/.test(location.search));
@@ -1978,7 +1978,7 @@ const kid=(e,n)=>e?(e.getElementsByTagNameNS('*',n)[0]||e.getElementsByTagName(n
 function parseTrack(txt){
   const x=new DOMParser().parseFromString(txt.replace(/^﻿/,''),'application/xml');
   if(x.getElementsByTagName('parsererror').length)throw new Error('檔案格式讀不懂');
-  const root=x.documentElement.localName.toLowerCase();let pts=[],wps=[],title='';
+  const root=x.documentElement.localName.toLowerCase();let pts=[],wps=[],title='',dt=null;
   if(root==='kml'){
     const ls=tagAll(x,'LineString');
     ls.forEach(l=>{const c=kid(l,'coordinates');if(!c)return;c.textContent.trim().split(/\s+/).forEach(t=>{const [lo,la,el]=t.split(',').map(Number);if(isFinite(la)&&isFinite(lo))pts.push({lat:la,lon:lo,ele:isFinite(el)&&el!==0?el:NaN});});});
@@ -1989,7 +1989,11 @@ function parseTrack(txt){
     let T=tagAll(x,'trkpt');if(!T.length)T=tagAll(x,'rtept');
     pts=T.map(e=>{const el=kid(e,'ele'),tm=kid(e,'time');return {lat:+e.getAttribute('lat'),lon:+e.getAttribute('lon'),ele:el?parseFloat(el.textContent):NaN,t:tm?Date.parse(tm.textContent):NaN};});
     wps=tagAll(x,'wpt').map(e=>{const n=kid(e,'name');return {name:n?n.textContent.trim():'',lat:+e.getAttribute('lat'),lon:+e.getAttribute('lon')};});
-    const trk=tagAll(x,'trk')[0];const n=kid(trk,'name')||kid(kid(x.documentElement,'metadata'),'name');title=n?n.textContent.trim():'';
+    const TK=tagAll(x,'trk'),trk=TK[0];let n=kid(trk,'name')||kid(kid(x.documentElement,'metadata'),'name');
+    /* 檔案自己寫好 D1、D2…（每天一條 trk，天數照順序）＝作者定的分天，照用；跟「照軌跡時間猜」的自動分天不一樣 */
+    if(TK.length>1&&tagAll(x,'trkpt').length){const D=TK.map(k=>{const m=((kid(k,'name')||{}).textContent||'').match(/(?:^|[^A-Za-z0-9])(?:D|Day)\s*0?(\d{1,2})(?!\d)|第\s*(\d{1,2})\s*天/i);return m?+(m[1]||m[2]):0;});
+      if(D[0]===1&&D.every((v,i)=>v===i+1)){dt=TK.map(k=>{const m=((kid(k,'desc')||{}).textContent||'').match(/(\d{1,2}):(\d{2})\s*[起啟]登/);return m?m[1].padStart(2,'0')+':'+m[2]:'';});let q=0;TK.forEach((k,i)=>{const c=tagAll(k,'trkpt').length;for(let j=0;j<c;j++)pts[q++].k=i;});n=kid(kid(x.documentElement,'metadata'),'name')||n;}}
+    title=n?n.textContent.trim():'';
   }
   pts=pts.filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90);
   if(pts.length<2)throw new Error('檔案裡找不到軌跡點（只有航點的檔案無法計算距離）');
@@ -1997,7 +2001,8 @@ function parseTrack(txt){
   wps=wps.filter(w=>w.name&&isFinite(w.lat));
   wps.forEach(w=>{let bi=0,bd=1e9;pts.forEach((p,i)=>{const dd=hav(p,w);if(dd<bd){bd=dd;bi=i;}});w.idx=bi;w.off=bd;});
   wps=wps.filter(w=>w.off<0.5).sort((a,b)=>a.idx-b.idx);
-  return {pts,wps,title,hasEle:pts.filter(p=>isFinite(p.ele)).length>pts.length*0.8,hasTime:pts.filter(p=>isFinite(p.t)).length>pts.length*0.8};
+  let days=null;if(dt){const c=[];for(let i=1;i<pts.length;i++)if(pts[i].k!==pts[i-1].k)c.push(i-1);if(c.length===dt.length-1&&c[0]>0)days={cuts:c,t0:dt};}
+  return {pts,wps,title,days,hasEle:pts.filter(p=>isFinite(p.ele)).length>pts.length*0.8,hasTime:pts.filter(p=>isFinite(p.t)).length>pts.length*0.8};
 }
 async function fillElevation(pts,msg){
   const n=pts.length,step=Math.max(1,Math.ceil(n/1000)),idx=[];for(let i=0;i<n;i+=step)idx.push(i);if(idx[idx.length-1]!==n-1)idx.push(n-1);
@@ -3653,6 +3658,8 @@ $('#gpxFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)retu
       catch(err){$('#gpxPanel').innerHTML=`<span style="color:#d9bf6e">這個檔案沒有高度資料，補高度也失敗（${esc(err.message)}）；距離照算，爬升會是 0。</span>`;}
     }
     /* v114：不自動分天（照別人軌跡的時間切常常一天很輕、隔天爆量）；先當一天，自己點營地分；要自動切按高度圖的「自動分天」 */
+    if(GPX.days){const D=GPX.days;S.route.segs=[];buildSegs(D.cuts);D.t0.forEach((t,i)=>{const g=S.route.segs.find(x=>x.day===i+1);if(t&&g)g.t0=t;});renderSegs();renderProfile();setDirty(true);compute();
+      gpxSummary(`照檔案寫好的分天：${D.cuts.length+1} 天`);toast(`軌跡讀好了：照檔案分成 ${D.cuts.length+1} 天`);return;}
     const a=autoCuts(GPX);S.route.segs=[];buildSegs([]);if(a.cuts.length)S.route.trk.auto={km:a.cuts.map(i=>+GPX.pts[i].d.toFixed(3)),how:a.how};renderProfile();
     gpxSummary(a.cuts.length?`先當成一天；要${a.how.replace(/^依/,'照')}，按高度圖下面的「自動分天」`:'先當成一天');toast('軌跡讀好了：點地圖或高度圖上的帳篷圖示，設定在哪裡過夜');
   };r.readAsText(f,'utf-8');});

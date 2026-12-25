@@ -873,6 +873,14 @@ T('營地（v114）：長按地圖加自己的營地、存起來、可刪除復�
   await p.evaluate(() => window.__gp.fn('cpShowSet')(false)); ok(await p.evaluate(() => !document.querySelector('.mk-cp') && !document.querySelector('#profSvg .pcp')), '關掉後還在');
   await p.evaluate(() => window.__gp.fn('cpShowSet')(true));
 });
+T('GPX 檔案自己寫 D1～D3 分軌：匯入就照檔案分天、帶啟登時間；名稱沒寫天數的多軌不分', async p => {
+  const mk = (nm, ds) => '<?xml version="1.0"?><gpx version="1.1" creator="t"><metadata><name>三天路線</name></metadata><wpt lat="24.07" lon="121.27"><name>甲營地</name></wpt><wpt lat="24.0632" lon="121.2632"><name>不過夜營地</name></wpt>' + [0, 1, 2].map(k => `<trk><name>${nm(k)}</name><desc>${ds[k]}</desc><trkseg>` + Array.from({ length: 101 }, (_, j) => k * 100 + j).map(i => `<trkpt lat="${(24.05 + i * 0.0002).toFixed(6)}" lon="${(121.25 + i * 0.0002).toFixed(6)}"><ele>${2000 + i * 3}</ele></trkpt>`).join('') + '</trkseg></trk>').join('') + '</gpx>';
+  const go = async (n, x) => { const f = path.join(require('os').tmpdir(), n); require('fs').writeFileSync(f, x); await p.evaluate(() => { window.__gp.S.route.trk = null; window.__gp.S.route.segs = []; window.__gp.S.route.name = ''; }); await p.setInputFiles('#gpxFile', f); await p.waitForFunction(() => window.__gp.S.route.trk && window.__gp.S.route.segs.length, null, { timeout: 15000 }); await p.waitForTimeout(400);
+    return p.evaluate(() => { const S = window.__gp.S; return { d: S.route.segs.map(g => g.day), t0: S.route.segs.map(g => g.t0 || ''), to: S.route.segs.map(g => g.to), name: S.route.name, days: S.days }; }); };
+  const a = await go('gp_days.gpx', mk(k => `測試 D${k + 1} 某段`, ['08:00 起登', '04:00 起登', '04:00 起登']));
+  ok(a.d.join() === '1,2,3' && a.t0.join() === '08:00,04:00,04:00' && a.to[0] === '甲營地' && a.name === '三天路線' && a.days === 3, '沒照檔案分天：' + JSON.stringify(a));
+  const b = await go('gp_multi.gpx', mk(k => `片段${'甲乙丙'[k]}`, ['', '', ''])); ok(b.d.join() === '1', '沒寫天數的不該分：' + JSON.stringify(b));
+});
 T('營地（v114）：GPX 有時間或營地航點時，不自動分天，按「自動分天」才切、可復原', async p => {
   const pts = Array.from({ length: 300 }, (_, i) => { const t0 = Date.parse('2026-11-09T06:00:00+08:00') + i * 60e3 + (i >= 150 ? 20 * 3600e3 : 0); return `<trkpt lat="${(24.05 + i * 0.0002).toFixed(6)}" lon="${(121.25 + i * 0.0002).toFixed(6)}"><ele>${2000 + i * 3}</ele><time>${new Date(t0).toISOString()}</time></trkpt>`; }).join('');
   const f = path.join(require('os').tmpdir(), 'gp_time.gpx'); require('fs').writeFileSync(f, `<?xml version="1.0"?><gpx version="1.1" creator="t"><trk><name>兩天</name><trkseg>${pts}</trkseg></trk></gpx>`);

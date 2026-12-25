@@ -14,7 +14,7 @@
 - **預設**：改完 `python3 tools/build.py <下一版>`，把 dist 的 zip 傳給使用者，他自己拖到 Cloudflare 上傳。原始碼照樣 commit＋push，但**只 commit `src/`、`tools/`、`CLAUDE.md`，不要 commit `public/`**（push 不會觸發建置）。
 - **使用者說「手機用」**：才連 `public/` 一起 commit 並 push，Cloudflare 會自動部署（約 1～2 分鐘，可用 `/version.txt` 驗證）。
 - push 前用 `git diff --stat origin/main..HEAD` 確認沒有 `public/`（除非是「手機用」）。
-- 目前版本：**v118 在 main＝線上（地圖下「匯出 GPX」旁也有刪除鈕）**；v117 刪除路線修正；v116（2026-12-20 git 部署：App 選檔不限類型）；v115 App 匯出存檔、GPX 航點預計時間；v114 營地山屋 git 部署；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
+- 目前版本：**v119 在 main＝線上（GPX 檔案寫好 D1、D2… 的照檔案分天）**；v118 地圖下「匯出 GPX」旁也有刪除鈕；v117 刪除路線修正；v116（2026-12-20 git 部署：App 選檔不限類型）；v115 App 匯出存檔、GPX 航點預計時間；v114 營地山屋 git 部署；之前 v112／v113 也是 git 部署。`nav-split` 不再用，直接在 main 改。
 - **v108 起有 Worker（`src/worker.js`，氣象署轉抓）**：拖 zip 上傳只換網站檔案，可能把 Worker 拿掉（沒驗證過）；之後發布優先走 git（連 `public/` 一起 commit＋push main），推完用 WebFetch 看 `/version.txt` 與 `/__cwa/V8/C/L/Mountain/MOD/Week/D055_Week_PC.html`（沙箱 shell 連不到 workers.dev，WebFetch 可以）。
 
 ## 工作方式（使用者要求）
@@ -72,7 +72,7 @@
 - **顯示**：地圖 DOM marker `.mk-cp`（過夜的加黃圈 `.on`）、高度圖底部小帳篷 `.pcp`；圖層選單 `[data-cps]`／導航圖層橫條 `[data-lcp]` 開關（`gearPlanner.campShow`）。
 - **過夜**：點帳篷 → 彈出名稱、來源、路線第幾 km、離路線多遠，「在這裡過夜的話：第 N 天 X km ↑ ↓ 約 h／隔天到下個換天點…」（`cpDayInfo`，用 `nbCum`/`nbLegH`），按「在這裡過夜／取消」＝`cpNight` 加／拿掉 `T.cuts`（OSM／自己加的會補一個同名 `T.wps` 讓路段名字是營地名；`cpNear` 會跳過跟營地同名的這種航點免得重複）。高度圖「編輯分天」點到帳篷附近也會吸到營地。
 - **高度圖每天量**：D 標籤下小字「距離k ↑爬升 時數」（`.pday`，寬度夠才顯示）。
-- **不自動分天**（使用者：照別人軌跡時間切會一天很弱、隔天爆量；「留著，我要開再開」）：匯入 GPX 先當一天，`autoCuts` 結果存 `T.auto={km,how}`，高度圖按鈕 `[data-pb=auto]`「自動分天」才套用（toastAct 可復原）。
+- **不自動分天**（使用者：照別人軌跡時間切會一天很弱、隔天爆量；「留著，我要開再開」）：匯入 GPX 先當一天（**例外 v119**：檔案有多條 `<trk>` 且名稱依序寫 D1、D2…／第1天…＝作者定好的分天，`GPX.days` 直接套用，`<desc>`「04:00 起登」帶進啟登時間），`autoCuts` 結果存 `T.auto={km,how}`，高度圖按鈕 `[data-pb=auto]`「自動分天」才套用（toastAct 可復原）。
 
 ## v115（2026-12-20）匯出 GPX 航點帶預計時間（使用者排南一段回報時間表）
 - `etaAt(i)`：軌跡點 i 在哪個路段（`g.ai..g.ci`），用 `SEGT` 出發／到達＋`nbLegH` 坡度加權內插；`etaTxt()`＝「D2 06:10」（跨日取 mod 1440）。路段沒有啟登時間（`t0`）就沒有時間。

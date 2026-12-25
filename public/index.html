@@ -291,7 +291,7 @@ input.autov{color:var(--coy2)}
 svg.ic2{width:1.05em;height:1.05em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:.35em;flex:none}#dashTab .dt-ic svg.ic2{margin:0}
 svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #navEdit{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom));z-index:1001;background:rgba(20,22,20,.94);color:#fff;border-radius:14px;padding:10px 14px;font-size:13.5px;width:min(560px,92vw);box-shadow:0 2px 10px rgba(0,0,0,.5)}
-#navEdit .btnrow{margin-top:8px}#navEdit .seg2{display:inline-flex;border:1px solid #666;border-radius:6px;overflow:hidden;margin-left:6px}#navEdit .seg2 button{background:none;border:0;color:#ccc;padding:3px 9px;font:inherit;font-size:12.5px}#navEdit .seg2 button.on{background:var(--coy);color:#111}
+@media (max-height:520px) and (orientation:landscape){#navMode #navEdit{padding:7px 12px;font-size:12.5px;width:min(600px,calc(100vw - 250px));bottom:calc(var(--npb,60px) + 4px)}#navEdit .btnrow{margin-top:5px!important}#navEdit .edday{margin-top:2px!important;font-size:12px!important}}#navEdit .btnrow{margin-top:8px}#navEdit .edday{margin-top:5px;font-size:12.5px;line-height:1.55;color:#e8d9b0;max-height:92px;overflow:auto}#navEdit .seg2{display:inline-flex;border:1px solid #666;border-radius:6px;overflow:hidden;margin-left:6px}#navEdit .seg2 button{background:none;border:0;color:#ccc;padding:3px 9px;font:inherit;font-size:12.5px}#navEdit .seg2 button.on{background:var(--coy);color:#111}
 .navbtns button.on{background:var(--coy);color:#111}
 #navProf{position:absolute;left:0;right:0;bottom:0;z-index:1001;background:rgba(17,21,15,.96);border-top:1px solid var(--line);padding:0 calc(8px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(8px + env(safe-area-inset-left))}
 #navProf{touch-action:none}#navCard{touch-action:pan-y}#navProf.min .nph{min-height:50px;padding-top:14px!important;padding-bottom:6px!important}#navProf::before{content:'';position:absolute;top:3px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:rgba(207,170,112,.4);pointer-events:none}#navProf .nph{padding-top:10px!important;all:unset;display:flex;gap:10px;align-items:center;width:100%;padding:6px 4px;color:var(--coy2);font-size:13px;cursor:pointer;box-sizing:border-box}#navProf .nph i{font-style:normal;color:var(--mut);font-size:12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#navProf .nph b{color:var(--mut)}
@@ -959,7 +959,7 @@ html.navpage header,html.navpage #hdrShow,html.navpage main.wrap,html.navpage #r
 <script>
 (function(){
 'use strict';
-const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v119';
+const KEY='gearPlanner.v3',DBKEY='gearPlanner.db';const APPVER='v120';
 const PAGE='plan'; /* build 產 nav.html 時換成 'nav'：同一份程式、同一份資料，導航是獨立頁面 */
 /* 線上版：規劃頁的導航／畫路線／編輯按鈕改成跳到 nav.html；本機 file:// 與 ?gptest（舊測試）維持同頁，?gptest&split 才走分家流程 */
 const NAVSEP=PAGE==='plan'&&location.protocol!=='file:'&&(!/[?&]gptest/.test(location.search)||/[?&]split/.test(location.search));
@@ -2903,7 +2903,7 @@ function cpRender(){(CP.mks||[]).forEach(m=>m.remove());CP.mks=[];const m=MAP.m;
   const T=S.route.trk;if(T){const mine=CP.mine.filter(c=>{const P=T.p;return P.some((q,i)=>i%5===0&&Math.abs(q[0]-c.la)<0.02&&Math.abs(q[1]-c.lo)<0.02);});const js=JSON.stringify(mine);if(js!==JSON.stringify(S.route.campsU||[])&&(mine.length||S.route.campsU)){const keep=(S.route.campsU||[]).filter(c=>!CP.mine.some(x=>x.id===c.id)&&!(CP.del||{})[c.id]);S.route.campsU=mine.concat(keep);}}
   if(!CP.show)return;
   cpNear().forEach(c=>{const on=cpIsCut(c),el=mkEl('mk-cp cp-'+c.src+(on?' on':''),`<i>${cpTent(c.src,on)}</i><span>${esc(c.n)}</span>`);el.dataset.cp=c.id;el.title=c.n;
-    el.addEventListener('click',ev=>{ev.stopPropagation();if(DRAW.on||TRIM.on||MEAS.on||ED.on){m.fire('click',{lngLat:{lat:c.la,lng:c.lo}});return;}cpPop(c);});
+    el.addEventListener('click',ev=>{ev.stopPropagation();if(ED.on&&!ED.pend&&!ED.pickBlock&&!ED.busy&&S.route.trk&&c.i<S.route.trk.p.length){if(!ED.ctl.includes(c.i)){ED.ctl.push(c.i);ED.ctl.sort((x,y)=>x-y);}ED.sel=ED.ctl.indexOf(c.i);ED.selSeg=ED.segI=null;ED.msg='';ED.camp={i:c.i,n:c.n};edRender();edBar();return;}if(DRAW.on||TRIM.on||MEAS.on||ED.on){m.fire('click',{lngLat:{lat:c.la,lng:c.lo}});return;}cpPop(c);});
     CP.mks.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([c.lo,c.la]).addTo(m));});}
 function cpShowSet(v){CP.show=!!v;try{localStorage.setItem('gearPlanner.campShow',v?'1':'0');}catch(e){}cpRender();try{renderProfile();}catch(e){}document.querySelectorAll('.lyrmenu [data-cps]').forEach(b=>{b.classList.toggle('on',CP.show);b.textContent=CP.show?'營地山屋：開':'營地山屋：關';});}
 /* 如果在這裡過夜：前一天（上一個換天點→這裡）與之後（這裡→下一個換天點）的量 */
@@ -3331,7 +3331,9 @@ function edReplace(i0,i1,newPts,loc){const T=S.route.trk,P=T.p,sh=newPts.length-
   ED.ctl=[...new Set([...ED.ctl.filter(c=>c<i0),...loc.map(l=>i0+l),...ED.ctl.filter(c=>c>i1).map(c=>c+sh)])].filter(c=>c>=0&&c<T.p.length).sort((a,b)=>a-b);
   rebuildFromTrk({renameEnds:true});}
 function edCan(){if(S.room&&RM.isOwner===false){toast('路線由管理員規劃，你不能改');return false;}if(!S.route.trk||S.route.trk.p.length<2){toast('要先有路線（GPX、畫的、或貼行程算出的）才能編輯');return false;}return true;}
-function edOn(v){if(v&&!edCan())return;ED.on=!!v;ED.sel=ED.selSeg=ED.segI=null;ED.drag=null;ED.msg='';ED.pend=null;ED.pickBlock=false;
+function edOn(v){if(v&&!edCan())return;ED.on=!!v;ED.sel=ED.selSeg=ED.segI=null;ED.drag=null;ED.msg='';ED.pend=null;ED.pickBlock=false;ED.camp=null;
+  /* 手機橫拿：高度圖＋編輯列會把地圖整個蓋住，編輯時先收起高度圖，完成後放回 */
+  try{const pf=$('#navProf');if(ED.on&&innerHeight<520&&NAV.on&&!pf.classList.contains('min')){ED.pmin=true;navProfMin(true);}else if(!ED.on&&ED.pmin){ED.pmin=false;navProfMin(false);}}catch(e){}
   if(ED.on){if(DRAW.on)drawCancel();if(TRIM.on){TRIM.on=false;TRIM.a=TRIM.b=null;trimDraw();}if(MEAS.on){MEAS.on=false;MEAS.pts=[];measRender();}ED.snap=navigator.onLine?ED.snap:false;ED.ctl=edCtl();}
   $('#navEdit').hidden=!ED.on&&!DRAW.on&&!TRIM.on;try{MAP.m.getContainer().classList.toggle('edon',ED.on);}catch(e){}edRender();edBar();try{editUI();}catch(e){}
   if(ED.on&&MAP.m&&MAP.P&&MAP.P.length>1){try{mapFitBest(MAP.P,40);}catch(e){}setTimeout(()=>{try{edRender();}catch(e){}},80);}}/* 進編輯時整條路線放進畫面（扣掉編輯列） */
@@ -3354,14 +3356,23 @@ function edBar(){const el=$('#navEdit');if(!ED.on){if(!DRAW.on&&!TRIM.on)el.hidd
   else if(ED.pend){body='';btn=bt('bapply','套用繞路',true)+bt('bcancel','不要');}
   else if(ED.pickBlock){body='<br><b>在地圖上點不通的地方</b>（崩塌、斷橋…）。';btn=bt('bcancel','取消');}
   else if(ED.sel!=null){const i=ED.ctl[ED.sel],k=ED.sel,must=edMust(i)&&k!==0&&k!==n-1,nm=(T.wps.find(w=>w.i===i)||{}).n;
-    body=`<br>第 ${k+1}／${n} 個點${nm?'「'+esc(nm)+'」':''}${must?'（營地／航點：可以拖動，不能刪）':''}。按住拖動可以移動。`;
-    btn=(must?'':bt('del',k===0?'刪掉這點以前（剪掉開頭）':k===n-1?'刪掉這點以後（剪掉結尾）':'刪除這個點',true))+bt('unsel','取消選取');}
+    body=`<br>第 ${k+1}／${n} 個點${nm?'「'+esc(nm)+'」':''}${must?'（營地／航點：可以拖動，不能刪）':''}。按住拖動可以移動。${edCutOk(i)?edDayTxt(i):''}`;
+    btn=(must?'':bt('del',k===0?'刪掉這點以前（剪掉開頭）':k===n-1?'刪掉這點以後（剪掉結尾）':'刪除這個點',true))+(edCutOk(i)?bt('day',edCutAt(i)!=null?'取消在這裡過夜':'在這裡過夜（分天）',must):'')+bt('unsel','取消選取');}
   else if(ED.selSeg!=null){const k=ED.selSeg,a=ED.ctl[k],b=ED.ctl[k+1];
-    body=`<br>這段：${(T.p[b][3]-T.p[a][3]).toFixed(2)} km（第 ${k+1}～${k+2} 點之間）`;
-    btn=bt('add','在這裡加點',true)+bt('reseg',ED.snap?'這段重新沿步道':'這段改成直線')+bt('block','這裡不通，繞過去')+(k===0?bt('cuthead','刪掉這段（剪掉開頭）'):'')+(k===n-2?bt('cuttail','刪掉這段（剪掉結尾）'):'')+bt('unsel','取消');}
-  else body=`<br>按住圓點拖動＝移動；點線上＝加點／重算這段；點圓點＝刪除。共 ${n} 個點。`;
+    body=`<br>這段：${(T.p[b][3]-T.p[a][3]).toFixed(2)} km（第 ${k+1}～${k+2} 點之間）${ED.segI!=null&&edCutOk(ED.segI)?edDayTxt(ED.segI):''}`;
+    btn=bt('add','在這裡加點',true)+(ED.segI!=null&&edCutOk(ED.segI)?bt('day',edCutAt(ED.segI)!=null?'取消在這裡過夜':'在這裡過夜（分天）'):'')+bt('reseg',ED.snap?'這段重新沿步道':'這段改成直線')+bt('block','這裡不通，繞過去')+(k===0?bt('cuthead','刪掉這段（剪掉開頭）'):'')+(k===n-2?bt('cuttail','刪掉這段（剪掉結尾）'):'')+bt('unsel','取消');}
+  else body=`<br><b>分天：點營地或線上，按「在這裡過夜」。</b>拖圓點＝移動；點線＝加點；點圓點＝刪除。${edDaysTxt()}`;
   const tail=ED.msg?`<div style="margin-top:4px;font-size:12.5px">${ED.msg}</div>`:'';
   el.innerHTML=head+body+tail+`<div class="btnrow">${btn}${bt('undo','復原')}${bt('clear','清除整條')}${bt('done','完成',!btn)}</div>`;}
+/* 編輯路線裡直接分天：選到的點（或線上的位置）＝這天的終點 */
+const edCutAt=i=>{const T=S.route.trk,P=T.p;return T.cuts.find(x=>P[x]&&Math.abs(P[x][3]-P[i][3])<0.1);};
+const edCutOk=i=>{const n=S.route.trk.p.length-1;return i>0&&(i<n||mirOn());};
+function edDayTxt(i){const on=edCutAt(i)!=null,I=cpDayInfo({i});return `<div class="edday">${on?'目前在這裡過夜':'在這裡過夜的話'}：第 ${I.dy} 天 ${I.before}${I.after?`<br>隔天 ${I.after}`:''}</div>`;}
+function edDaysTxt(){const L=S.route.segs.filter(g=>!g.ret);if(!L.length)return '';const D={};L.forEach(g=>{const o=D[g.day]=D[g.day]||{km:0,up:0,to:''};o.km+=g.km||0;o.up+=g.up||0;o.to=g.to;});const K=Object.keys(D);if(K.length<2)return '';
+  return `<div class="edday">目前 ${K.length} 天：${K.map(k=>`<b>D${k}</b> ${D[k].km.toFixed(1)} km→${esc(D[k].to||'')}`).join('　')}</div>`;}
+function edDay(i){const T=S.route.trk;if(!T||!edCutOk(i))return;undoPush();const c=edCutAt(i),wp=T.wps.find(w=>Math.abs(T.p[w.i][3]-T.p[i][3])<0.1),cn=!wp&&ED.camp&&ED.camp.i===i?ED.camp.n:'',nm=wp?wp.n:cn;if(c==null&&cn){T.wps.push({n:cn,i});T.wps.sort((a,b)=>a.i-b.i);}
+  if(c!=null){T.cuts=T.cuts.filter(x=>x!==c);ED.msg=`已取消在${nm?'「'+esc(nm)+'」':'這裡'}過夜`;}else{T.cuts.push(i);if(T.sc)T.sc=T.sc.filter(x=>x!==i);ED.msg=`已設在${nm?'「'+esc(nm)+'」':'這裡'}過夜`;}
+  if(!ED.ctl.includes(i)){ED.ctl.push(i);ED.ctl.sort((x,y)=>x-y);}CP.nk='';rebuildFromTrk({renameEnds:true});ED.sel=ED.ctl.indexOf(i);ED.selSeg=ED.segI=null;try{cpRender();}catch(e){}edRender();edBar();}
 async function edDo(fn){if(ED.busy)return;ED.busy=true;ED.msg='';edBar();try{await fn();}catch(e){toast('改不了：'+(e&&e.message||e));}ED.busy=false;edRender();edBar();}
 function edMove(k,ll){return edDo(async()=>{const T=S.route.trk,P=T.p,c=ED.ctl,n=P.length-1,ip=k>0?c[k-1]:null,ix=k<c.length-1?c[k+1]:null;
   const M=[ll.lat,ll.lng,await demElev(ll.lat,ll.lng)];let pts=[M],how='';
@@ -3389,7 +3400,7 @@ function edClick(e){const sn=e.target.closest('[data-esnap]');if(sn){ED.snap=sn.
   if(a==='done'){edOn(false);return;}if(a==='undo'){if(undoDo())ED.msg=UNDO.length?`已復原（還可以再退 ${UNDO.length} 步）`:'已復原';else ED.msg='沒有可以復原的';edBar();return;}
   if(a==='bapply'){blockApply();return;}if(a==='bcancel'){ED.pend=null;ED.pickBlock=false;ED.msg='';mapSrc('edprev',EMPTY);edBar();return;}
   if(a==='clear'){edClear();return;}if(a==='unsel'){ED.sel=ED.selSeg=ED.segI=null;ED.msg='';edRender();edBar();return;}
-  if(a==='del'&&ED.sel!=null){edDel(ED.sel);return;}
+  if(a==='del'&&ED.sel!=null){edDel(ED.sel);return;}if(a==='day'){const i=ED.sel!=null?ED.ctl[ED.sel]:ED.segI;if(i!=null)edDay(i);return;}
   if(a==='add'&&ED.segI!=null){const i=ED.segI;if(!ED.ctl.includes(i)){ED.ctl.push(i);ED.ctl.sort((x,y)=>x-y);}ED.sel=ED.ctl.indexOf(i);ED.selSeg=ED.segI=null;ED.msg='點加好了，按住拖到要去的地方。';edRender();edBar();return;}
   if(a==='reseg'&&ED.selSeg!=null){edReseg(ED.selSeg);return;}
   if(a==='cuthead'){edDel(0);return;}if(a==='cuttail'){edDel(ED.ctl.length-1);return;}
@@ -3583,7 +3594,7 @@ function renderProfile(){
     ${TRIM.on&&TRIM.a!=null&&TRIM.b!=null?`<rect x="${X(P[TRIM.a][3])}" y="${pt}" width="${X(P[TRIM.b][3])-X(P[TRIM.a][3])}" height="${H-pb-pt}" fill="rgba(224,113,95,.28)"/><line x1="${X(P[TRIM.b][3])}" x2="${X(P[TRIM.b][3])}" y1="${pt}" y2="${H-pb}" stroke="#e0715f" stroke-width="2"/>`:''}
     ${wl}<rect id="profAB" x="-10" y="${pt}" width="0" height="${H-pb-pt}" fill="rgba(255,60,220,.2)"/><line id="profA" x1="-10" x2="-10" y1="${pt}" y2="${H-pb}" stroke="#ff3cdc" stroke-width="1.6"/><line id="profB" x1="-10" x2="-10" y1="${pt}" y2="${H-pb}" stroke="#ff3cdc" stroke-width="1.6"/><line id="profRest" x1="-10" x2="-10" y1="${pt}" y2="${H-pb}" stroke="#ffe14d" stroke-width="1" stroke-dasharray="2 2"/><text id="profRestT" x="-30" y="${pt+22}" font-size="10" fill="#ffe14d">◆</text><line id="profMe" x1="-10" x2="-10" y1="${pt}" y2="${H-pb}" stroke="#2f8cff" stroke-width="2"/><line id="profCur" x1="-10" x2="-10" y1="${pt}" y2="${H-pb}" stroke="#fff" stroke-width="1" opacity=".85"/></g></g></svg>${virt?'':`<button type="button" class="profsplit${PROF.split?' on':''}" data-psplit>${PROF.split?ic('trim')+'切段中（點圖切開／再點取消）・完成':ic('trim')+'切天／切段'}</button>${PROF.split?`<span class="pskind"><button type="button" data-pskind="day" class="${PROF.sk!=='seg'?'on':''}">換天（實線）</button><button type="button" data-pskind="seg" class="${PROF.sk==='seg'?'on':''}">分段（虛線）</button></span>`:''}`}`;
   renderMap(P,[0,...T.cuts,n],WP,mir?nTurn:-1,T);try{trimBar();}catch(e){}
-  $('#profInfo').textContent=virt?`${D.toFixed(1)} km｜依你輸入的起終點沿步道算出｜分天請在下面每天的終點改`:`${D.toFixed(1)} km${mir?'（含鏡射回程）':''}｜${T.src==='route'?'依步道自動規劃':T.src==='draw'?'手繪路線':'GPX 軌跡'}｜點兩個位置看兩點間距離與爬升；要改分天按右上「編輯分天」`;
+  $('#profInfo').textContent=virt?`${D.toFixed(1)} km｜依你輸入的起終點沿步道算出｜分天請在下面每天的終點改`:`${D.toFixed(1)} km${mir?'（含鏡射回程）':''}｜${T.src==='route'?'依步道自動規劃':T.src==='draw'?'手繪路線':'GPX 軌跡'}｜點兩個位置看兩點間距離與爬升；要改分天按右上「切天／切段」`;
   if(NAV.on)npSize();
   const svg=$('#profSvg');
   const at=ev=>{const r=svg.getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,d=Math.max(0,Math.min(D,(PROF.vS||0)+(x-pl)/(W-pl-6)*D/(PROF.zoom||1)));let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(P[m][3]<d)lo=m+1;else hi=m;}return lo>0&&Math.abs(P[lo-1][3]-d)<Math.abs(P[lo][3]-d)?lo-1:lo;};
@@ -3637,8 +3648,8 @@ function gpxSummary(how){
   const tot={km:T.reduce((a,b)=>a+b.km,0),up:T.reduce((a,b)=>a+b.up,0),down:T.reduce((a,b)=>a+b.down,0),top:Math.max(...T.map(x=>x.top))};
   $('#gpxPanel').hidden=false;
   $('#gpxPanel').innerHTML=`<b>${ic('check')}${esc(g.title||'軌跡')}：讀好了</b><br>全程 ${tot.km.toFixed(1)} km　爬升 ${tot.up} m　下降 ${tot.down} m　最高 ${tot.top} m　共 ${T.length} 天<span style="color:var(--mut)">（${esc(how)}${g.eleFilled?'；高度由地形資料補上':''}）</span>
-    <div style="margin-top:8px;color:var(--mut)">分天：點地圖或高度圖上的帳篷（營地、山屋）設「在這裡過夜」，或在高度剖面圖按「編輯分天」直接點位置切開。也可以${g.wps.length?'勾選每天的終點，或':''}輸入每天公里數，再按「重新分天」：</div>
-    ${g.wps.length?`<div class="wp">${g.wps.map((w,i)=>`<label><input type="checkbox" data-wp="${i}"${T.slice(0,-1).some(x=>Math.abs(x.lat-w.lat)<1e-3&&Math.abs(x.lon-w.lon)<1e-3)||CAMPRE.test(w.name)?' checked':''}>${esc(w.name)}<span style="color:var(--mut)">（${g.pts[w.idx].d.toFixed(1)} km${isFinite(g.pts[w.idx].ele)?'，'+Math.round(g.pts[w.idx].ele)+' m':''}）</span></label>`).join('')}</div>`:''}
+    <div style="margin-top:8px;color:var(--mut)">分天：點地圖或高度圖上的帳篷（營地、山屋）設「在這裡過夜」，或在高度剖面圖按「切天／切段」直接點位置切開。也可以${g.wps.length?'勾選每天的終點，或':''}輸入每天公里數，再按「重新分天」：</div>
+    ${g.wps.length?`<div class="wp">${g.wps.map((w,i)=>`<label><input type="checkbox" data-wp="${i}"${T.slice(0,-1).some(x=>Math.abs(x.lat-w.lat)<1e-3&&Math.abs(x.lon-w.lon)<1e-3)||(T.length<2&&CAMPRE.test(w.name))?' checked':''}>${esc(w.name)}<span style="color:var(--mut)">（${g.pts[w.idx].d.toFixed(1)} km${isFinite(g.pts[w.idx].ele)?'，'+Math.round(g.pts[w.idx].ele)+' m':''}）</span></label>`).join('')}</div>`:''}
     <div class="wxbar" style="margin-top:4px"><input id="gpxKm" placeholder="每天公里數，例如 9, 11（最後一天自動算剩下的）"></div>
     <div class="btnrow" style="margin-top:8px"><button class="btn sm" id="gpxGo">重新分天</button><button class="btn sm" id="gpxCancel">收起</button><button class="btn sm warn" id="gpxDel">刪除這條路線</button></div>`;
 }
@@ -3670,7 +3681,9 @@ $('#gpxPanel').addEventListener('click',e=>{
   const kmTxt=($('#gpxKm').value||'').trim();
   if(kmTxt){let acc=0;kmTxt.split(/[,，\s]+/).map(Number).filter(v=>v>0).forEach(v=>{acc+=v;const i=g.pts.findIndex(p=>p.d>=acc);if(i>0&&i<n)cuts.push(i);});}
   else cuts=[...document.querySelectorAll('#gpxPanel [data-wp]:checked')].map(c=>g.wps[+c.dataset.wp].idx);
-  S.route.segs=[];buildSegs(cuts);gpxSummary(kmTxt?'依你輸入的公里數':'依你勾選的營地');
+  /* 現在的換天點如果旁邊沒有航點（清單上勾不到），留著，不要默默弄丟 */
+  if(!kmTxt&&S.route.trk&&!mirOn()){const T=S.route.trk;T.cuts.forEach(x=>{const d=T.p[x]&&T.p[x][3];if(d==null||g.wps.some(w=>Math.abs(g.pts[w.idx].d-d)<0.3))return;const i=g.pts.findIndex(q=>q.d>=d-1e-3);if(i>0&&i<n)cuts.push(i);});cuts.sort((x,y)=>x-y);}
+  const ot=S.route.segs.filter(x=>x.t0).map(x=>[x.ai,x.t0]);S.route.segs=[];buildSegs(cuts);ot.forEach(([ai,t])=>{const g=S.route.segs.find(x=>x.ai===ai);if(g)g.t0=t;});renderSegs();setDirty(true);compute();gpxSummary(kmTxt?'依你輸入的公里數':'依你勾選的營地');
 });
 
 /* ---------- plan text parser ---------- */

@@ -503,6 +503,20 @@ T('路線編輯：點線加點、刪點、剪掉開頭、營地不能刪', async
   const kc = await p.evaluate(() => { const G = window.__gp, E = G.fn('ED'), T = G.S.route.trk; return E.ctl.indexOf(T.cuts[0]); }); ok(kc > 0, '分天點沒有變成控制點');
   const [xc, yc] = await ctlXY(p, kc); await p.mouse.click(xc, yc); await p.waitForTimeout(400); r = await edState(p); ok(r.sel === kc && /不能刪/.test(r.bar) && !(await p.$('#navEdit [data-ed="del"]')), '營地／分天點應該不能刪');
 }, { vp: '直式' });
+T('路線編輯：點線或點帳篷直接分天、取消、復原；一般狀態列出目前幾天', async p => {
+  await edEnter(p); await p.waitForFunction(() => document.querySelectorAll('.mk-cp').length >= 2, null, { timeout: 15000 });
+  const days = () => p.evaluate(() => ({ d: window.__gp.S.route.segs.filter(g => !g.ret).map(g => g.day + g.to), c: window.__gp.S.route.trk.cuts.length })); let r = await edState(p); ok(/分天：點營地/.test(r.bar), '沒說怎麼分天：' + r.bar);
+  const sp = await lineSpot(p); await p.mouse.click(sp.x, sp.y); await p.waitForTimeout(400); r = await edState(p); ok(/在這裡過夜（分天）/.test(r.bar) && /第 1 天 [\d.]+ km/.test(r.bar), '點線後沒有分天鈕：' + r.bar);
+  await p.click('#navEdit [data-ed="day"]'); await p.waitForTimeout(400); ok((await days()).c === 1 && (await days()).d.length === 2, '點線分天失敗 ' + JSON.stringify(await days())); r = await edState(p); ok(r.on && /取消在這裡過夜/.test(r.bar), '分天後應該還在編輯、可取消：' + r.bar);
+  await p.click('#navEdit [data-ed="day"]'); await p.waitForTimeout(400); ok((await days()).c === 0, '取消失敗'); await p.click('#navEdit [data-ed="undo"]'); await p.waitForTimeout(400); ok((await days()).c === 1, '復原失敗'); await p.click('#navEdit [data-ed="undo"]'); await p.waitForTimeout(400); ok((await days()).c === 0, '第二步復原失敗');
+  await p.evaluate(() => { [...document.querySelectorAll('.mk-cp')].find(e => e.title === '測試營地').click(); }); await p.waitForTimeout(300); r = await edState(p); ok(r.sel != null && /在這裡過夜/.test(r.bar), '點帳篷沒選到：' + r.bar);
+  await p.click('#navEdit [data-ed="day"]'); await p.waitForTimeout(400); const z = await days(); ok(z.d[0] === '1測試營地' && z.c === 1, '帳篷分天的名稱不對 ' + JSON.stringify(z)); await shot(p, 'edday');
+  await p.click('#navEdit [data-ed="unsel"]'); r = await edState(p); ok(/目前 2 天/.test(r.bar), '沒列出 2 天：' + r.bar);
+}, { vp: '直式' });
+T('路線編輯：手機橫拿時收起高度圖、地圖露得出來，完成後放回', async p => {
+  await edEnter(p); await p.waitForTimeout(500); const g = () => p.evaluate(() => ({ min: document.getElementById('navProf').classList.contains('min'), top: document.getElementById('navEdit').getBoundingClientRect().top }));
+  let r = await g(); ok(r.min && r.top > 160, '橫拿編輯時地圖露出太少 ' + JSON.stringify(r)); await p.click('#navEdit [data-ed="done"]'); await p.waitForTimeout(400); ok(!(await g()).min, '完成後高度圖沒放回來');
+}, { vp: '橫式' });
 T('路線編輯：清除整條、復原；不通繞路（沒網路→手動點；有網路→避開重算）', async p => {
   await edEnter(p); const len0 = (await edState(p)).len;
   await p.click('#navEdit [data-ed="clear"]'); await p.waitForTimeout(300); let r = await edState(p); ok(!r.trk, '清除整條後路線還在');
@@ -879,6 +893,7 @@ T('GPX 檔案自己寫 D1～D3 分軌：匯入就照檔案分天、帶啟登時�
     return p.evaluate(() => { const S = window.__gp.S; return { d: S.route.segs.map(g => g.day), t0: S.route.segs.map(g => g.t0 || ''), to: S.route.segs.map(g => g.to), name: S.route.name, days: S.days }; }); };
   const a = await go('gp_days.gpx', mk(k => `測試 D${k + 1} 某段`, ['08:00 起登', '04:00 起登', '04:00 起登']));
   ok(a.d.join() === '1,2,3' && a.t0.join() === '08:00,04:00,04:00' && a.to[0] === '甲營地' && a.name === '三天路線' && a.days === 3, '沒照檔案分天：' + JSON.stringify(a));
+  await p.evaluate(() => document.getElementById('gpxGo').click()); await p.waitForTimeout(400); const a2 = await p.evaluate(() => window.__gp.S.route.segs.map(g => g.day + g.to + (g.t0 || ''))); ok(a2.length === 3 && !a2.join().includes('不過夜營地') && a2[1].endsWith('04:00'), '重新分天不該多切、不該丟啟登時間 ' + a2);
   const b = await go('gp_multi.gpx', mk(k => `片段${'甲乙丙'[k]}`, ['', '', ''])); ok(b.d.join() === '1', '沒寫天數的不該分：' + JSON.stringify(b));
 });
 T('營地（v114）：GPX 有時間或營地航點時，不自動分天，按「自動分天」才切、可復原', async p => {
